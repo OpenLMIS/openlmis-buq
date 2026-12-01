@@ -145,11 +145,13 @@ public class ForecastService {
   }
 
   // The flush deletes the old rows before the new ones are inserted, which the unique
-  // (forecast, orderable) pair requires.
+  // (forecast, orderable) pair requires. A plain flush, not a save, so the audit log doesn't
+  // record the emptied draft as a change of its own.
   private Forecast emptyDraft(Forecast draft, int catchment) {
     draft.setCatchmentPopulation(catchment);
     draft.replaceLineItems(Collections.emptyList());
-    return forecastRepository.saveAndFlush(draft);
+    forecastRepository.flush();
+    return draft;
   }
 
   private Forecast newForecast(UUID facilityId, UUID programId, Integer targetYear,

@@ -17,9 +17,11 @@ package org.openlmis.buq.service.forecasting;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.entry;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -343,12 +345,14 @@ public class ForecastServiceTest {
         .withCatchmentPopulation(1)
         .withLineItem(new ForecastLineItemDataBuilder().withOrderableId(vaccine.getId()).build())
         .build();
-    List<Integer> lineItemCountsAtSave = new ArrayList<>();
+    List<String> writes = new ArrayList<>();
     when(forecastRepository.findByFacilityIdAndProgramIdAndTargetYear(
         facility.getId(), program.getId(), TARGET_YEAR)).thenReturn(Optional.of(existing));
+    doAnswer(invocation -> writes.add("flush:" + existing.getLineItems().size()))
+        .when(forecastRepository).flush();
     when(forecastRepository.saveAndFlush(any(Forecast.class))).thenAnswer(invocation -> {
       Forecast saved = invocation.getArgument(0);
-      lineItemCountsAtSave.add(saved.getLineItems().size());
+      writes.add("save:" + saved.getLineItems().size());
       return saved;
     });
 
@@ -358,7 +362,8 @@ public class ForecastServiceTest {
     assertThat(forecast.getCatchmentPopulation()).isEqualTo(CATCHMENT);
     assertThat(forecast.getLineItems()).hasSize(1);
     assertThat(forecast.getLineItems().get(0).getTargetPopulation()).isEqualTo(3500);
-    assertThat(lineItemCountsAtSave).containsExactly(0, 1);
+    // the emptied draft is flushed, not saved, so the audit log gets one change per prepare
+    assertThat(writes).containsExactly("flush:0", "save:1");
     assertThat(forecast.getStatusChanges()).isEmpty();
   }
 
@@ -403,7 +408,7 @@ public class ForecastServiceTest {
     Map<String, List<String>> parameters = new HashMap<>();
     captor.getValue().forEach(entry -> parameters.put(entry.getKey(), entry.getValue()));
     assertThat(parameters).containsOnly(
-        org.assertj.core.api.Assertions.entry("program", Collections.singletonList("em")));
+        entry("program", Collections.singletonList("em")));
   }
 
   @Test

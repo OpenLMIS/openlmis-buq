@@ -152,7 +152,7 @@ public class ForecastRepositoryIntegrationTest extends
     Forecast found = forecastRepository.findById(id).get();
 
     found.replaceLineItems(Collections.emptyList());
-    forecastRepository.saveAndFlush(found);
+    forecastRepository.flush();
     found.replaceLineItems(Collections.singletonList(supply(orderableId, 20)));
     forecastRepository.saveAndFlush(found);
     entityManager.clear();
