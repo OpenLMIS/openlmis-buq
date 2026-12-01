@@ -15,9 +15,14 @@
 
 package org.openlmis.buq.web.forecasting;
 
+import java.util.Collections;
+import java.util.UUID;
 import javax.validation.Valid;
+import org.openlmis.buq.domain.forecasting.Forecast;
+import org.openlmis.buq.domain.forecasting.ForecastAction;
 import org.openlmis.buq.dto.forecasting.ForecastDto;
 import org.openlmis.buq.dto.forecasting.ForecastPrepareRequest;
+import org.openlmis.buq.dto.forecasting.ForecastRejectionRequest;
 import org.openlmis.buq.service.forecasting.ForecastService;
 import org.openlmis.buq.service.forecasting.PreparedForecast;
 import org.openlmis.buq.service.role.ForecastingRights;
@@ -27,6 +32,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -64,7 +70,83 @@ public class ForecastController extends BaseController {
     PreparedForecast prepared = forecastService.prepare(request.getFacilityId(),
         request.getProgramId(), request.getTargetYear(), request.getCatchmentPopulation());
 
-    return ForecastDto.newInstance(prepared.getForecast(), prepared.getProductsWithoutSetting());
+    return ForecastDto.newInstance(prepared.getForecast(),
+        forecastService.findRejections(prepared.getForecast()),
+        prepared.getProductsWithoutSetting());
+  }
+
+  /**
+   * Submits a DRAFT or REJECTED forecast; on a program that skips authorization, it is
+   * authorized too.
+   */
+  @PostMapping("/{id}/submit")
+  @ResponseStatus(HttpStatus.OK)
+  @ResponseBody
+  public ForecastDto submit(@PathVariable("id") UUID id) {
+    Forecast forecast = forecastService.findForecastForUpdate(id);
+    checkFacilityRight(ForecastingRights.SUBMIT, forecast);
+    forecast.checkCan(ForecastAction.SUBMIT);
+    return toDto(forecastService.submit(forecast));
+  }
+
+  /**
+   * Authorizes a SUBMITTED forecast and sends it to the supervisory node that approves it.
+   */
+  @PostMapping("/{id}/authorize")
+  @ResponseStatus(HttpStatus.OK)
+  @ResponseBody
+  public ForecastDto authorize(@PathVariable("id") UUID id) {
+    Forecast forecast = forecastService.findForecastForUpdate(id);
+    checkFacilityRight(ForecastingRights.AUTHORIZE, forecast);
+    forecast.checkCan(ForecastAction.AUTHORIZE);
+    return toDto(forecastService.authorize(forecast));
+  }
+
+  /**
+   * Approves the forecast at its current supervisory node.
+   */
+  @PostMapping("/{id}/approve")
+  @ResponseStatus(HttpStatus.OK)
+  @ResponseBody
+  public ForecastDto approve(@PathVariable("id") UUID id) {
+    Forecast forecast = forecastService.findForecastForUpdate(id);
+    checkFacilityRight(ForecastingRights.APPROVE, forecast);
+    forecast.checkCan(ForecastAction.APPROVE);
+    checkApproverAtNode(forecast);
+    return toDto(forecastService.approve(forecast));
+  }
+
+  /**
+   * Rejects the forecast at its current supervisory node, with at least one rejection reason.
+   */
+  @PostMapping("/{id}/reject")
+  @ResponseStatus(HttpStatus.OK)
+  @ResponseBody
+  public ForecastDto reject(@PathVariable("id") UUID id,
+      @RequestBody ForecastRejectionRequest request) {
+    Forecast forecast = forecastService.findForecastForUpdate(id);
+    checkFacilityRight(ForecastingRights.APPROVE, forecast);
+    forecast.checkCan(ForecastAction.REJECT);
+    checkApproverAtNode(forecast);
+    return toDto(forecastService.reject(forecast, request));
+  }
+
+  // The right is checked before the status, so that a user without it learns nothing about the
+  // forecast from the answer.
+  private void checkFacilityRight(String rightName, Forecast forecast) {
+    permissionService.hasPermission(rightName, forecast.getProgramId(), forecast.getFacilityId());
+  }
+
+  // Rights at a node reach the facilities of its child nodes too, but approval moves one node at
+  // a time, so the approver needs the right at the node the forecast waits at.
+  private void checkApproverAtNode(Forecast forecast) {
+    permissionService.hasPermissionForSupervisoryNode(
+        Collections.singletonList(ForecastingRights.APPROVE), forecast.getProgramId(),
+        forecast.getSupervisoryNodeId());
+  }
+
+  private ForecastDto toDto(Forecast forecast) {
+    return ForecastDto.newInstance(forecast, forecastService.findRejections(forecast));
   }
 
 }
