@@ -17,6 +17,7 @@ package org.openlmis.buq.repository.forecasting;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -121,6 +122,59 @@ public class ForecastRepositoryIntegrationTest extends
         .buildAsNew());
 
     assertThat(forecastRepository.existsById(forecast2.getId())).isTrue();
+  }
+
+  @Test
+  public void shouldFindByFacilityProgramAndYear() {
+    Forecast forecast = forecastRepository.saveAndFlush(generateInstance());
+
+    assertThat(forecastRepository.findByFacilityIdAndProgramIdAndTargetYear(
+        forecast.getFacilityId(), forecast.getProgramId(), forecast.getTargetYear()))
+        .hasValueSatisfying(found -> assertThat(found.getId()).isEqualTo(forecast.getId()));
+  }
+
+  @Test
+  public void shouldNotFindForecastOfAnotherYear() {
+    Forecast forecast = forecastRepository.saveAndFlush(generateInstance());
+
+    assertThat(forecastRepository.findByFacilityIdAndProgramIdAndTargetYear(
+        forecast.getFacilityId(), forecast.getProgramId(), forecast.getTargetYear() + 1))
+        .isEmpty();
+  }
+
+  @Test
+  public void shouldReplaceLineItemsWithSameOrderablesWhenFlushedBetween() {
+    UUID orderableId = UUID.randomUUID();
+    UUID id = forecastRepository.saveAndFlush(new ForecastDataBuilder()
+        .withLineItem(supply(orderableId, 10))
+        .buildAsNew()).getId();
+    entityManager.clear();
+    Forecast found = forecastRepository.findById(id).get();
+
+    found.replaceLineItems(Collections.emptyList());
+    forecastRepository.saveAndFlush(found);
+    found.replaceLineItems(Collections.singletonList(supply(orderableId, 20)));
+    forecastRepository.saveAndFlush(found);
+    entityManager.clear();
+
+    List<ForecastLineItem> lineItems = forecastRepository.findById(id).get().getLineItems();
+    assertThat(lineItems).hasSize(1);
+    assertThat(lineItems.get(0).getOrderableId()).isEqualTo(orderableId);
+    assertThat(lineItems.get(0).getForecastedAmount()).isEqualTo(20);
+  }
+
+  // Hibernate flushes inserts before orphan deletes, so the new row meets the old one.
+  @Test(expected = DataIntegrityViolationException.class)
+  public void shouldViolateUniqueOrderableWhenReplacedInOneFlush() {
+    UUID orderableId = UUID.randomUUID();
+    UUID id = forecastRepository.saveAndFlush(new ForecastDataBuilder()
+        .withLineItem(supply(orderableId, 10))
+        .buildAsNew()).getId();
+    entityManager.clear();
+    Forecast found = forecastRepository.findById(id).get();
+
+    found.replaceLineItems(Collections.singletonList(supply(orderableId, 20)));
+    forecastRepository.saveAndFlush(found);
   }
 
   @Test(expected = DataIntegrityViolationException.class)
@@ -245,6 +299,14 @@ public class ForecastRepositoryIntegrationTest extends
   private ForecastLineItem vaccineLineItem() {
     return new ForecastLineItemDataBuilder()
         .withPopulationSegment(segment)
+        .buildAsNew();
+  }
+
+  private ForecastLineItem supply(UUID orderableId, int forecastedAmount) {
+    return new ForecastLineItemDataBuilder()
+        .asSupply()
+        .withOrderableId(orderableId)
+        .withForecastedAmount(forecastedAmount)
         .buildAsNew();
   }
 
