@@ -16,26 +16,41 @@
 package org.openlmis.buq.web.forecasting;
 
 import java.util.Collections;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import javax.validation.Valid;
+import org.apache.commons.lang3.tuple.Pair;
 import org.openlmis.buq.domain.forecasting.Forecast;
 import org.openlmis.buq.domain.forecasting.ForecastAction;
 import org.openlmis.buq.dto.forecasting.ForecastDto;
 import org.openlmis.buq.dto.forecasting.ForecastPrepareRequest;
 import org.openlmis.buq.dto.forecasting.ForecastRejectionRequest;
+import org.openlmis.buq.repository.forecasting.ForecastRepository;
+import org.openlmis.buq.repository.forecasting.ForecastSearchParams;
 import org.openlmis.buq.service.forecasting.ForecastService;
 import org.openlmis.buq.service.forecasting.PreparedForecast;
 import org.openlmis.buq.service.role.ForecastingRights;
 import org.openlmis.buq.service.role.PermissionService;
+import org.openlmis.buq.util.Pagination;
 import org.openlmis.buq.web.BaseController;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.MultiValueMap;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 
@@ -43,17 +58,109 @@ import org.springframework.web.bind.annotation.ResponseStatus;
  * Controller used to expose forecasts via HTTP.
  */
 @Controller
+@SuppressWarnings("PMD.TooManyMethods")
 @RequestMapping(ForecastController.RESOURCE_PATH)
 @Transactional
 public class ForecastController extends BaseController {
 
   public static final String RESOURCE_PATH = API_PATH + "/forecasts";
 
+  private static final String PROGRAM_ID = "programId";
+
   @Autowired
   private PermissionService permissionService;
 
   @Autowired
   private ForecastService forecastService;
+
+  @Autowired
+  private ForecastRepository forecastRepository;
+
+  /**
+   * Searches the forecasts the user may view, by facility, program, target year and status.
+   * Results carry no line items or status history.
+   */
+  @GetMapping
+  @ResponseStatus(HttpStatus.OK)
+  @ResponseBody
+  public Page<ForecastDto> search(
+      @RequestParam(required = false) MultiValueMap<String, String> queryParams,
+      Pageable pageable) {
+    permissionService.hasAtLeastOnePermission(ForecastingRights.ALL);
+    ForecastSearchParams params = QueryForecastSearchParams.parse(queryParams);
+
+    Optional<Set<Pair<UUID, UUID>>> programFacilityPairs = permissionService
+        .getViewableProgramFacilityPairs(ForecastingRights.SUPERVISION, ForecastingRights.MANAGE);
+    Page<Forecast> page = programFacilityPairs.isPresent()
+        ? forecastRepository.search(params, programFacilityPairs.get(), pageable)
+        : forecastRepository.search(params, pageable);
+
+    return toSummaryPage(page, pageable);
+  }
+
+  /**
+   * Lists the program's forecasts that wait for approval at the user's supervisory nodes.
+   */
+  @GetMapping("/forApproval")
+  @ResponseStatus(HttpStatus.OK)
+  @ResponseBody
+  public Page<ForecastDto> getForApproval(@RequestParam(PROGRAM_ID) UUID programId,
+      Pageable pageable) {
+    List<String> approveRight = Collections.singletonList(ForecastingRights.APPROVE);
+    permissionService.hasPermissionForProgram(approveRight, programId);
+
+    Set<Pair<UUID, UUID>> programNodePairs = permissionService.getProgramNodePairs(approveRight)
+        .stream()
+        .filter(pair -> programId.equals(pair.getLeft()))
+        .collect(Collectors.toSet());
+
+    return toSummaryPage(forecastRepository.searchApprovable(programNodePairs, pageable),
+        pageable);
+  }
+
+  /**
+   * Gets the forecast with its line items and status history.
+   */
+  @GetMapping("/{id}")
+  @ResponseStatus(HttpStatus.OK)
+  @ResponseBody
+  public ForecastDto getForecast(@PathVariable("id") UUID id) {
+    Forecast forecast = forecastService.findForecast(id);
+    permissionService.canView(ForecastingRights.SUPERVISION, ForecastingRights.MANAGE,
+        forecast.getProgramId(), forecast.getFacilityId());
+    return toDto(forecast);
+  }
+
+  /**
+   * Deletes a DRAFT forecast.
+   */
+  @DeleteMapping("/{id}")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void delete(@PathVariable("id") UUID id) {
+    Forecast forecast = forecastService.findForecastForUpdate(id);
+    checkFacilityRight(ForecastingRights.PREPARE, forecast);
+    forecast.checkCan(ForecastAction.DELETE);
+    forecastService.delete(forecast);
+  }
+
+  /**
+   * Retrieves the audit log of the forecast, from its JaVers snapshots.
+   *
+   * @param author              the author of the changes to return; empty for any author.
+   * @param changedPropertyName the property whose changes to return; empty for any property.
+   * @param page                the page and size of the changes to return.
+   */
+  @GetMapping("/{id}/auditLog")
+  @ResponseStatus(HttpStatus.OK)
+  @ResponseBody
+  public ResponseEntity<String> getForecastAuditLog(@PathVariable("id") UUID id,
+      @RequestParam(name = "author", required = false, defaultValue = "") String author,
+      @RequestParam(name = "changedPropertyName", required = false, defaultValue = "")
+      String changedPropertyName, Pageable page) {
+    forecastService.findForecast(id);
+    permissionService.hasPermission(ForecastingRights.MANAGE);
+    return getAuditLogResponse(Forecast.class, id, author, changedPropertyName, page);
+  }
 
   /**
    * Prepares a DRAFT forecast for the facility, program and year, or recalculates an existing
@@ -147,6 +254,13 @@ public class ForecastController extends BaseController {
 
   private ForecastDto toDto(Forecast forecast) {
     return ForecastDto.newInstance(forecast, forecastService.findRejections(forecast));
+  }
+
+  private Page<ForecastDto> toSummaryPage(Page<Forecast> page, Pageable pageable) {
+    List<ForecastDto> content = page.getContent().stream()
+        .map(ForecastDto::newSummary)
+        .collect(Collectors.toList());
+    return Pagination.getPage(content, pageable, page.getTotalElements());
   }
 
 }

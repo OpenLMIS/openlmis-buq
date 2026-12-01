@@ -138,6 +138,8 @@ public abstract class MessageKeys {
       FORECAST, "supervisoryNode", NOT_FOUND);
   public static final String ERROR_FORECAST_REJECTION_REASON_REQUIRED = join(ERROR_PREFIX,
       FORECAST, "rejection", "reasonRequired");
+  public static final String ERROR_FORECAST_SEARCH_PARAMETER_INVALID = join(ERROR_PREFIX,
+      FORECAST, "search", PARAMETER, INVALID);
   public static final String ERROR_FORECAST_NET_CONTENT_INVALID = join(ERROR_PREFIX, FORECAST,
       "netContent", INVALID);
   public static final String ERROR_REJECTION_NOT_FOUND = join(ERROR_PREFIX, REJECTION, NOT_FOUND);
