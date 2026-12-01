@@ -131,8 +131,11 @@ public class ForecastService {
         .orElseGet(() -> newForecast(facilityId, programId, targetYear, catchment));
     forecast.replaceLineItems(lineItems);
 
-    return new PreparedForecast(forecastRepository.saveAndFlush(forecast),
-        productsWithoutSetting(orderablesById, settings, ratios));
+    // save, then flush: the audit log records save(..) but not saveAndFlush(..)
+    Forecast saved = forecastRepository.save(forecast);
+    forecastRepository.flush();
+
+    return new PreparedForecast(saved, productsWithoutSetting(orderablesById, settings, ratios));
   }
 
   private List<SupplyRatio> findRatios(List<ForecastingSetting> settings) {

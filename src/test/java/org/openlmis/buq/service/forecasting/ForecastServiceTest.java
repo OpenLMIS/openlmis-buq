@@ -24,6 +24,7 @@ import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -43,6 +44,7 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
@@ -211,7 +213,7 @@ public class ForecastServiceTest {
           .isInstanceOf(ValidationMessageException.class)
           .hasMessageContaining(MessageKeys.ERROR_FORECAST_CATCHMENT_POPULATION_INVALID);
     }
-    verify(forecastRepository, never()).saveAndFlush(any(Forecast.class));
+    verify(forecastRepository, never()).save(any(Forecast.class));
   }
 
   @Test
@@ -250,7 +252,7 @@ public class ForecastServiceTest {
     assertThatThrownBy(() -> prepare(null))
         .isInstanceOf(ValidationMessageException.class)
         .hasMessageContaining(MessageKeys.ERROR_FORECAST_CATCHMENT_POPULATION_REQUIRED);
-    verify(forecastRepository, never()).saveAndFlush(any(Forecast.class));
+    verify(forecastRepository, never()).save(any(Forecast.class));
   }
 
   @Test
@@ -283,7 +285,7 @@ public class ForecastServiceTest {
     assertThatThrownBy(() -> prepare(CATCHMENT))
         .isInstanceOf(ValidationMessageException.class)
         .hasMessageContaining(MessageKeys.ERROR_FACILITY_DOES_NOT_SUPPORT_PROGRAM);
-    verify(forecastRepository, never()).saveAndFlush(any(Forecast.class));
+    verify(forecastRepository, never()).save(any(Forecast.class));
   }
 
   @Test
@@ -369,7 +371,7 @@ public class ForecastServiceTest {
         facility.getId(), program.getId(), TARGET_YEAR)).thenReturn(Optional.of(existing));
     doAnswer(invocation -> writes.add("flush:" + existing.getLineItems().size()))
         .when(forecastRepository).flush();
-    when(forecastRepository.saveAndFlush(any(Forecast.class))).thenAnswer(invocation -> {
+    when(forecastRepository.save(any(Forecast.class))).thenAnswer(invocation -> {
       Forecast saved = invocation.getArgument(0);
       writes.add("save:" + saved.getLineItems().size());
       return saved;
@@ -382,7 +384,7 @@ public class ForecastServiceTest {
     assertThat(forecast.getLineItems()).hasSize(1);
     assertThat(forecast.getLineItems().get(0).getTargetPopulation()).isEqualTo(3500);
     // the emptied draft is flushed, not saved, so the audit log gets one change per prepare
-    assertThat(writes).containsExactly("flush:0", "save:1");
+    assertThat(writes).containsExactly("flush:0", "save:1", "flush:1");
     assertThat(forecast.getStatusChanges()).isEmpty();
   }
 
@@ -402,7 +404,7 @@ public class ForecastServiceTest {
           .isInstanceOf(ValidationMessageException.class)
           .hasMessageContaining(MessageKeys.ERROR_FORECAST_NOT_DRAFT);
     }
-    verify(forecastRepository, never()).saveAndFlush(any(Forecast.class));
+    verify(forecastRepository, never()).save(any(Forecast.class));
   }
 
   @Test
@@ -414,6 +416,19 @@ public class ForecastServiceTest {
     assertThat(forecast.getStatusChanges()).hasSize(1);
     assertThat(forecast.getStatusChanges().get(0).getStatus()).isEqualTo(ForecastStatus.DRAFT);
     assertThat(forecast.getStatusChanges().get(0).getAuthorId()).isEqualTo(user.getId());
+  }
+
+  // The audit log records save(..) only; saveAndFlush(..) would leave the forecast unaudited.
+  @Test
+  public void shouldSaveThroughTheAuditedSaveAndThenFlush() {
+    givenPreparableForecast();
+
+    prepare(CATCHMENT);
+
+    InOrder order = inOrder(forecastRepository);
+    order.verify(forecastRepository).save(any(Forecast.class));
+    order.verify(forecastRepository).flush();
+    verify(forecastRepository, never()).saveAndFlush(any(Forecast.class));
   }
 
   @Test
@@ -483,7 +498,7 @@ public class ForecastServiceTest {
   }
 
   private void givenSaveReturnsArgument() {
-    when(forecastRepository.saveAndFlush(any(Forecast.class)))
+    when(forecastRepository.save(any(Forecast.class)))
         .thenAnswer(invocation -> invocation.getArgument(0));
   }
 
