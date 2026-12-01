@@ -21,29 +21,39 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.openlmis.buq.domain.forecasting.Forecast;
+import org.openlmis.buq.domain.forecasting.ForecastAction;
 import org.openlmis.buq.domain.forecasting.ForecastLineItem;
+import org.openlmis.buq.domain.forecasting.ForecastRejection;
 import org.openlmis.buq.domain.forecasting.ForecastStatus;
+import org.openlmis.buq.domain.forecasting.ForecastStatusChange;
 import org.openlmis.buq.domain.forecasting.ForecastingSetting;
 import org.openlmis.buq.domain.forecasting.SupplyRatio;
+import org.openlmis.buq.dto.forecasting.ForecastRejectionRequest;
 import org.openlmis.buq.dto.referencedata.BasicOrderableDto;
 import org.openlmis.buq.dto.referencedata.FacilityDto;
 import org.openlmis.buq.dto.referencedata.ProgramDto;
+import org.openlmis.buq.dto.referencedata.SupervisoryNodeDto;
 import org.openlmis.buq.exception.ContentNotFoundMessageException;
 import org.openlmis.buq.exception.ValidationMessageException;
 import org.openlmis.buq.i18n.MessageKeys;
+import org.openlmis.buq.repository.forecasting.ForecastRejectionRepository;
 import org.openlmis.buq.repository.forecasting.ForecastRepository;
+import org.openlmis.buq.repository.forecasting.ForecastStatusChangeRepository;
 import org.openlmis.buq.repository.forecasting.ForecastingSettingRepository;
 import org.openlmis.buq.repository.forecasting.SupplyRatioRepository;
 import org.openlmis.buq.service.RequestParameters;
 import org.openlmis.buq.service.referencedata.FacilityReferenceDataService;
 import org.openlmis.buq.service.referencedata.OrderableReferenceDataService;
 import org.openlmis.buq.service.referencedata.ProgramReferenceDataService;
+import org.openlmis.buq.service.referencedata.SupervisoryNodeReferenceDataService;
+import org.openlmis.buq.service.referencedata.SupplyLineReferenceDataService;
 import org.openlmis.buq.util.AuthenticationHelper;
 import org.openlmis.buq.util.FacilitySupportsProgramHelper;
 import org.openlmis.buq.util.Message;
@@ -52,6 +62,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@SuppressWarnings("PMD.TooManyMethods")
 public class ForecastService {
 
   static final String CATCHMENT_POPULATION = "catchmentPopulation";
@@ -83,6 +94,18 @@ public class ForecastService {
 
   @Autowired
   private ForecastCalculator forecastCalculator;
+
+  @Autowired
+  private ForecastStatusChangeRepository forecastStatusChangeRepository;
+
+  @Autowired
+  private ForecastRejectionRepository forecastRejectionRepository;
+
+  @Autowired
+  private SupervisoryNodeReferenceDataService supervisoryNodeReferenceDataService;
+
+  @Autowired
+  private SupplyLineReferenceDataService supplyLineReferenceDataService;
 
   /**
    * Creates a DRAFT forecast for the facility, program and year, or recalculates the line items
@@ -136,6 +159,141 @@ public class ForecastService {
     forecastRepository.flush();
 
     return new PreparedForecast(saved, productsWithoutSetting(orderablesById, settings, ratios));
+  }
+
+  /**
+   * Finds the forecast without locking it, for reading.
+   */
+  public Forecast findForecast(UUID id) {
+    return forecastRepository.findById(id).orElseThrow(() -> forecastNotFound(id));
+  }
+
+  /**
+   * Finds the forecast and locks it until the transaction ends, for a status change or delete.
+   * It must be the transaction's first read of the forecast, or the lock guards a stale copy.
+   */
+  public Forecast findForecastForUpdate(UUID id) {
+    return forecastRepository.findLockedById(id).orElseThrow(() -> forecastNotFound(id));
+  }
+
+  /**
+   * Submits a DRAFT or REJECTED forecast. On a program that skips authorization, the forecast
+   * is authorized in the same step, at the supervisory node that approves it.
+   */
+  @Transactional
+  public Forecast submit(Forecast forecast) {
+    forecast.checkCan(ForecastAction.SUBMIT);
+    ProgramDto program = findResource(forecast.getProgramId(),
+        programReferenceDataService::findOne, MessageKeys.ERROR_PROGRAM_NOT_FOUND);
+    UUID supervisoryNodeId = Boolean.TRUE.equals(program.getSkipAuthorization())
+        ? findApprovingNode(forecast)
+        : null;
+
+    UUID authorId = currentUserId();
+    forecast.submit(authorId);
+    if (null != supervisoryNodeId) {
+      forecast.authorize(authorId, supervisoryNodeId);
+    }
+
+    return forecastRepository.save(forecast);
+  }
+
+  /**
+   * Authorizes a SUBMITTED forecast at the supervisory node of its facility and program.
+   */
+  @Transactional
+  public Forecast authorize(Forecast forecast) {
+    forecast.checkCan(ForecastAction.AUTHORIZE);
+    forecast.authorize(currentUserId(), findApprovingNode(forecast));
+    return forecastRepository.save(forecast);
+  }
+
+  /**
+   * Approves the forecast at its current supervisory node, which moves it on to the parent node
+   * unless the node has a supply line for the program or no parent.
+   */
+  @Transactional
+  public Forecast approve(Forecast forecast) {
+    forecast.checkCan(ForecastAction.APPROVE);
+    UUID nodeId = forecast.getSupervisoryNodeId();
+    SupervisoryNodeDto node = supervisoryNodeReferenceDataService.findOne(nodeId);
+    UUID parentNodeId = null == node ? null : node.getParentNodeId();
+    boolean nodeHasSupplyLine = !supplyLineReferenceDataService
+        .search(forecast.getProgramId(), nodeId)
+        .isEmpty();
+
+    forecast.approve(currentUserId(), parentNodeId, nodeHasSupplyLine);
+    return forecastRepository.save(forecast);
+  }
+
+  /**
+   * Rejects the forecast with at least one rejection reason, recorded on the status change.
+   */
+  @Transactional
+  public Forecast reject(Forecast forecast, ForecastRejectionRequest request) {
+    if (null == request || null == request.getRejectionReasonIds()
+        || request.getRejectionReasonIds().isEmpty()) {
+      throw new ValidationMessageException(MessageKeys.ERROR_FORECAST_REJECTION_REASON_REQUIRED);
+    }
+
+    ForecastStatusChange statusChange = forecast.reject(currentUserId());
+    // persisted on its own so that the rejection refers to this instance, not a merged copy
+    forecastStatusChangeRepository.save(statusChange);
+    final Forecast saved = forecastRepository.save(forecast);
+
+    ForecastRejection rejection = new ForecastRejection();
+    rejection.setStatusChange(statusChange);
+    rejection.setRejectionReasonIds(new ArrayList<>(request.getRejectionReasonIds()));
+    rejection.setGeneralComments(request.getGeneralComments());
+    forecastRejectionRepository.save(rejection);
+
+    return saved;
+  }
+
+  /**
+   * Deletes a DRAFT forecast with its line items, status changes and rejections.
+   */
+  @Transactional
+  public void delete(Forecast forecast) {
+    forecast.checkCan(ForecastAction.DELETE);
+    forecastRepository.delete(forecast);
+  }
+
+  /**
+   * Returns the forecast's rejections by the id of the status change they belong to.
+   */
+  public Map<UUID, ForecastRejection> findRejections(Forecast forecast) {
+    Set<UUID> rejectedStatusChangeIds = forecast.getStatusChanges().stream()
+        .filter(statusChange -> ForecastStatus.REJECTED == statusChange.getStatus())
+        .map(ForecastStatusChange::getId)
+        .filter(Objects::nonNull)
+        .collect(Collectors.toSet());
+    if (rejectedStatusChangeIds.isEmpty()) {
+      return Collections.emptyMap();
+    }
+
+    return forecastRejectionRepository.findByStatusChangeIdIn(rejectedStatusChangeIds).stream()
+        .collect(Collectors.toMap(rejection -> rejection.getStatusChange().getId(),
+            Function.identity()));
+  }
+
+  private UUID findApprovingNode(Forecast forecast) {
+    SupervisoryNodeDto node = supervisoryNodeReferenceDataService
+        .findSupervisoryNode(forecast.getProgramId(), forecast.getFacilityId());
+    if (null == node) {
+      throw new ValidationMessageException(new Message(
+          MessageKeys.ERROR_FORECAST_SUPERVISORY_NODE_NOT_FOUND, forecast.getProgramId(),
+          forecast.getFacilityId()));
+    }
+    return node.getId();
+  }
+
+  private UUID currentUserId() {
+    return authenticationHelper.getCurrentUser().getId();
+  }
+
+  private ContentNotFoundMessageException forecastNotFound(UUID id) {
+    return new ContentNotFoundMessageException(MessageKeys.ERROR_FORECAST_NOT_FOUND, id);
   }
 
   private List<SupplyRatio> findRatios(List<ForecastingSetting> settings) {
