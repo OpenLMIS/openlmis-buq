@@ -130,9 +130,24 @@ public class ForecastCalculator {
     }
 
     List<ForecastLineItem> supplies = new ArrayList<>();
-    amountsBySupplyId.forEach((supplyId, amount) ->
-        supplies.add(ForecastLineItem.supply(supplyId, toAmount(amount))));
+    amountsBySupplyId.forEach((supplyId, amount) -> {
+      refuseForecastVaccine(supplyId, vaccineLineItems, orderablesById);
+      supplies.add(ForecastLineItem.supply(supplyId, toAmount(amount)));
+    });
     return supplies;
+  }
+
+  // A forecast holds one line item per product, so a supply can't also be a forecast vaccine.
+  private void refuseForecastVaccine(UUID supplyId, List<ForecastLineItem> vaccineLineItems,
+      Map<UUID, BasicOrderableDto> orderablesById) {
+    boolean forecastAsVaccine = vaccineLineItems.stream()
+        .anyMatch(vaccine -> supplyId.equals(vaccine.getOrderableId()));
+    if (forecastAsVaccine) {
+      BasicOrderableDto orderable = orderablesById.get(supplyId);
+      Object product = null == orderable ? supplyId : orderable.getProductCode();
+      throw new ValidationMessageException(
+          new Message(MessageKeys.ERROR_FORECAST_SUPPLY_HAS_SETTING, product));
+    }
   }
 
   private BigDecimal netContent(Map<UUID, BasicOrderableDto> orderablesById, UUID vaccineId) {
