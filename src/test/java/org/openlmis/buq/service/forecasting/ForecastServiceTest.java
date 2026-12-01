@@ -220,15 +220,17 @@ public class ForecastServiceTest {
   public void shouldShowInvalidExtraDataCatchmentAsGiven() {
     ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
     messageSource.setBasename("messages");
-    for (Object value : Arrays.asList(12000.5, 3000000000L)) {
-      facility = facilityWithCatchment(value);
+    Object[][] shownAs = {
+        {12000.5, "12000.5"}, {12000000.5, "12000000.5"}, {3000000000L, "3000000000"}};
+    for (Object[] value : shownAs) {
+      facility = facilityWithCatchment(value[0]);
       givenFacilityAndProgram();
 
       Throwable thrown = catchThrowable(() -> prepare(null));
 
       assertThat(((ValidationMessageException) thrown).asMessage()
           .localMessage(messageSource, Locale.ENGLISH).asMessage())
-          .contains("Invalid catchmentPopulation: " + value + ".");
+          .contains("Invalid catchmentPopulation: " + value[1] + ".");
     }
   }
 
