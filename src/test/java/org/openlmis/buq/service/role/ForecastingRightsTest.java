@@ -30,4 +30,13 @@ public class ForecastingRightsTest {
     assertThat(ForecastingRights.MANAGE).isEqualTo("VACCINE_FORECAST_MANAGE");
   }
 
+  @Test
+  public void shouldListSupervisionRightsAndAllRights() {
+    assertThat(ForecastingRights.SUPERVISION).containsExactly(ForecastingRights.PREPARE,
+        ForecastingRights.SUBMIT, ForecastingRights.AUTHORIZE, ForecastingRights.APPROVE);
+    assertThat(ForecastingRights.ALL).containsExactly(ForecastingRights.PREPARE,
+        ForecastingRights.SUBMIT, ForecastingRights.AUTHORIZE, ForecastingRights.APPROVE,
+        ForecastingRights.MANAGE);
+  }
+
 }
