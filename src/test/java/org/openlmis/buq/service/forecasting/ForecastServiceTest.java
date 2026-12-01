@@ -391,9 +391,41 @@ public class ForecastServiceTest {
   }
 
   @Test
-  public void shouldRejectPrepareWhenForecastIsNotDraft() {
+  public void shouldReprepareRejectedForecastAsDraft() {
+    givenFacilityAndProgram();
+    givenProgramProducts(Collections.singletonList(vaccine),
+        Collections.singletonList(setting(vaccine)), Collections.emptyList());
+    Forecast rejected = new ForecastDataBuilder()
+        .withFacilityId(facility.getId())
+        .withProgramId(program.getId())
+        .withTargetYear(TARGET_YEAR)
+        .withStatus(ForecastStatus.REJECTED)
+        .withSupervisoryNodeId(null)
+        .withCatchmentPopulation(1)
+        .withLineItem(new ForecastLineItemDataBuilder().withOrderableId(vaccine.getId()).build())
+        .build();
+    when(forecastRepository.findByFacilityIdAndProgramIdAndTargetYear(
+        facility.getId(), program.getId(), TARGET_YEAR)).thenReturn(Optional.of(rejected));
+    givenCurrentUser();
+    givenSaveReturnsArgument();
+
+    Forecast forecast = prepare(CATCHMENT).getForecast();
+
+    assertThat(forecast.getId()).isEqualTo(rejected.getId());
+    assertThat(forecast.getStatus()).isEqualTo(ForecastStatus.DRAFT);
+    assertThat(forecast.getStatusChanges()).hasSize(1);
+    assertThat(forecast.getStatusChanges().get(0).getStatus()).isEqualTo(ForecastStatus.DRAFT);
+    assertThat(forecast.getStatusChanges().get(0).getAuthorId()).isEqualTo(user.getId());
+    assertThat(forecast.getCatchmentPopulation()).isEqualTo(CATCHMENT);
+    assertThat(forecast.getLineItems()).hasSize(1);
+    assertThat(forecast.getLineItems().get(0).getTargetPopulation()).isEqualTo(3500);
+    verify(forecastRepository).save(forecast);
+  }
+
+  @Test
+  public void shouldRejectPrepareWhenForecastIsNeitherDraftNorRejected() {
     for (ForecastStatus status : ForecastStatus.values()) {
-      if (ForecastStatus.DRAFT == status) {
+      if (ForecastStatus.DRAFT == status || ForecastStatus.REJECTED == status) {
         continue;
       }
       givenFacilityAndProgram();
