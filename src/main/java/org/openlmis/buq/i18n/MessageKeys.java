@@ -128,6 +128,8 @@ public abstract class MessageKeys {
       FORECAST, "catchmentPopulation", INVALID);
   public static final String ERROR_FORECAST_SUPPLY_HAS_SETTING = join(ERROR_PREFIX, FORECAST,
       "supplyHasSetting");
+  public static final String ERROR_FORECAST_DUPLICATED = join(ERROR_PREFIX, FORECAST,
+      DUPLICATED);
   public static final String ERROR_FORECAST_NOT_DRAFT = join(ERROR_PREFIX, FORECAST, "notDraft");
   public static final String ERROR_FORECAST_NET_CONTENT_INVALID = join(ERROR_PREFIX, FORECAST,
       "netContent", INVALID);

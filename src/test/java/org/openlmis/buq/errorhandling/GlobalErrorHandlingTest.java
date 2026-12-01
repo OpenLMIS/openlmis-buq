@@ -119,6 +119,22 @@ public class GlobalErrorHandlingTest {
   }
 
   @Test
+  public void shouldReportDuplicatedForecastOnFacilityProgramYearViolation() {
+    // given
+    ConstraintViolationException constraintViolation = new ConstraintViolationException(
+        null, null, "forecasts_facility_program_year_unique");
+    DataIntegrityViolationException exp = new DataIntegrityViolationException(
+        null, constraintViolation);
+
+    // when
+    mockMessage(MessageKeys.ERROR_FORECAST_DUPLICATED);
+    LocalizedMessage message = errorHandler.handleDataIntegrityViolation(exp);
+
+    // then
+    assertMessage(message, MessageKeys.ERROR_FORECAST_DUPLICATED);
+  }
+
+  @Test
   public void shouldHandleDataIntegrityViolationEvenIfMessageKeyNotExist() {
     // given
     String constraintName = "unq_source_of_fund_name_def";
