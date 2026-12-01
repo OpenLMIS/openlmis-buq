@@ -312,6 +312,47 @@ public class ForecastRepositoryIntegrationTest extends
   }
 
   @Test
+  public void shouldMatchEachPairOnItsOwnAcrossPrograms() {
+    final UUID programA = UUID.randomUUID();
+    final UUID programB = UUID.randomUUID();
+    final UUID facilityX = UUID.randomUUID();
+    final UUID facilityY = UUID.randomUUID();
+    final Forecast programAtX = saveForecast(new ForecastDataBuilder()
+        .withProgramId(programA).withFacilityId(facilityX));
+    final Forecast otherAtY = saveForecast(new ForecastDataBuilder()
+        .withProgramId(programB).withFacilityId(facilityY));
+    saveForecast(new ForecastDataBuilder().withProgramId(programA).withFacilityId(facilityY));
+    saveForecast(new ForecastDataBuilder().withProgramId(programB).withFacilityId(facilityX));
+    Set<Pair<UUID, UUID>> pairs = new HashSet<>();
+    pairs.add(new ImmutablePair<>(programA, facilityX));
+    pairs.add(new ImmutablePair<>(programB, facilityY));
+
+    Page<Forecast> page = forecastRepository.search(
+        new ForecastSearchParams(null, null, null, null), pairs, PageRequest.of(0, 10));
+
+    assertThat(ids(page)).containsExactlyInAnyOrder(programAtX.getId(), otherAtY.getId());
+  }
+
+  @Test
+  public void shouldMatchEachApprovablePairOnItsOwnAcrossPrograms() {
+    final UUID programA = UUID.randomUUID();
+    final UUID programB = UUID.randomUUID();
+    final UUID nodeX = UUID.randomUUID();
+    final UUID nodeY = UUID.randomUUID();
+    final Forecast programAtX = saveForecast(atNode(programA, nodeX).withStatus(AUTHORIZED));
+    final Forecast otherAtY = saveForecast(atNode(programB, nodeY).withStatus(AUTHORIZED));
+    saveForecast(atNode(programA, nodeY).withStatus(AUTHORIZED));
+    saveForecast(atNode(programB, nodeX).withStatus(AUTHORIZED));
+    Set<Pair<UUID, UUID>> pairs = new HashSet<>();
+    pairs.add(new ImmutablePair<>(programA, nodeX));
+    pairs.add(new ImmutablePair<>(programB, nodeY));
+
+    Page<Forecast> page = forecastRepository.searchApprovable(pairs, PageRequest.of(0, 10));
+
+    assertThat(ids(page)).containsExactlyInAnyOrder(programAtX.getId(), otherAtY.getId());
+  }
+
+  @Test
   public void shouldReturnEmptyPageForEmptyPairs() {
     saveForecast(new ForecastDataBuilder());
 
