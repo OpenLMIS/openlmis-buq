@@ -131,6 +131,8 @@ public abstract class MessageKeys {
   public static final String ERROR_FORECAST_DUPLICATED = join(ERROR_PREFIX, FORECAST,
       DUPLICATED);
   public static final String ERROR_FORECAST_NOT_DRAFT = join(ERROR_PREFIX, FORECAST, "notDraft");
+  public static final String ERROR_FORECAST_STATUS_INVALID = join(ERROR_PREFIX, FORECAST,
+      "status", INVALID);
   public static final String ERROR_FORECAST_NET_CONTENT_INVALID = join(ERROR_PREFIX, FORECAST,
       "netContent", INVALID);
   public static final String ERROR_REJECTION_NOT_FOUND = join(ERROR_PREFIX, REJECTION, NOT_FOUND);
