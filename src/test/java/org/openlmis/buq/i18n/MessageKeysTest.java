@@ -15,6 +15,7 @@
 
 package org.openlmis.buq.i18n;
 
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
@@ -27,12 +28,13 @@ import java.util.Properties;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.apache.commons.lang3.StringUtils;
 import org.junit.Before;
 import org.junit.Test;
 
 public class MessageKeysTest {
 
-  private static final Pattern PLACEHOLDER = Pattern.compile("\\{(\\d+)}");
+  private static final Pattern PLACEHOLDER = Pattern.compile("\\{(\\d+)[,}]");
 
   private Properties messages;
 
@@ -41,6 +43,7 @@ public class MessageKeysTest {
     messages = new Properties();
     try (InputStream stream = getClass().getClassLoader()
         .getResourceAsStream("messages_en.properties")) {
+      assertNotNull("messages_en.properties is not on the classpath", stream);
       messages.load(stream);
     }
   }
@@ -53,7 +56,7 @@ public class MessageKeysTest {
         continue;
       }
       String key = (String) field.get(null);
-      if (!messages.containsKey(key)) {
+      if (StringUtils.isBlank(messages.getProperty(key))) {
         missing.add(field.getName() + " (" + key + ")");
       }
     }
