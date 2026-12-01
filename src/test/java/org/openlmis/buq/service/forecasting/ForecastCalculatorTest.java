@@ -231,6 +231,21 @@ public class ForecastCalculatorTest {
   }
 
   @Test
+  public void shouldRefuseSupplyThatIsAlsoAForecastVaccine() {
+    ForecastLineItem bcg = vaccine(151038);
+    ForecastLineItem diluent = vaccine(1000);
+
+    assertThatThrownBy(() -> calculator.supplyLineItems(
+        Arrays.asList(bcg, diluent),
+        ratios(bcg, ratio(bcg, diluent.getOrderableId(), SupplyRatioType.VIAL, VIAL_RATIO)),
+        orderables(orderable(bcg.getOrderableId(), 20),
+            new OrderableDtoDataBuilder().withId(diluent.getOrderableId())
+                .withProductCode("DIL-20").withNetContent(20).buildAsDto())))
+        .isInstanceOf(ValidationMessageException.class)
+        .hasMessageContaining(MessageKeys.ERROR_FORECAST_SUPPLY_HAS_SETTING);
+  }
+
+  @Test
   public void shouldThrowWhenAmountExceedsInteger() {
     ForecastingSetting setting = setting(new BigDecimal("100.00"), "100", "99.99", 1,
         BigDecimal.ONE);
