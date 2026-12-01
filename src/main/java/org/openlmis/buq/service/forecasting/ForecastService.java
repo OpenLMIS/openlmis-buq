@@ -219,7 +219,12 @@ public class ForecastService {
     forecast.checkCan(ForecastAction.APPROVE);
     UUID nodeId = forecast.getSupervisoryNodeId();
     SupervisoryNodeDto node = supervisoryNodeReferenceDataService.findOne(nodeId);
-    UUID parentNodeId = null == node ? null : node.getParentNodeId();
+    // without the node there is no telling whether approval goes on, so it doesn't end here
+    if (null == node) {
+      throw new ValidationMessageException(
+          new Message(MessageKeys.ERROR_FORECAST_SUPERVISORY_NODE_MISSING, nodeId));
+    }
+    UUID parentNodeId = node.getParentNodeId();
     boolean nodeHasSupplyLine = !supplyLineReferenceDataService
         .search(forecast.getProgramId(), nodeId)
         .isEmpty();
