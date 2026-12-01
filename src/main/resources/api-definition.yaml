@@ -48,6 +48,7 @@ schemas:
 - forecastingSettingPage: !include schemas/forecastingSettingPage.json
 - forecast: !include schemas/forecast.json
 - forecastPrepareRequest: !include schemas/forecastPrepareRequest.json
+- forecastRejectionRequest: !include schemas/forecastRejectionRequest.json
 
 - remarkArray: |
     {
@@ -2073,3 +2074,155 @@ resourceTypes:
             body:
               application/json:
                 schema: localizedErrorResponse
+    /{id}:
+      uriParameters:
+        id:
+          displayName: id
+          type: string
+          required: true
+          repeat: false
+      /submit:
+        post:
+          is: [ secured ]
+          description: >
+            Submits a DRAFT or REJECTED forecast. On a program that skips authorization, the
+            forecast is authorized in the same step and sent to the supervisory node of its facility
+            and program, which must exist. Requires VACCINE_FORECAST_SUBMIT for the forecast's program
+            and facility. A forecast in another status gives 400.
+          responses:
+            200:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+                  schema: forecast
+            400:
+              body:
+                application/json:
+                  schema: localizedErrorResponse
+            401:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+            403:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+                  schema: localizedErrorResponse
+            404:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+                  schema: localizedErrorResponse
+      /authorize:
+        post:
+          is: [ secured ]
+          description: >
+            Authorizes a SUBMITTED forecast and sends it to the supervisory node of its facility and
+            program; without such a node it is refused. Requires VACCINE_FORECAST_AUTHORIZE for the
+            forecast's program and facility.
+          responses:
+            200:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+                  schema: forecast
+            400:
+              body:
+                application/json:
+                  schema: localizedErrorResponse
+            401:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+            403:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+                  schema: localizedErrorResponse
+            404:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+                  schema: localizedErrorResponse
+      /approve:
+        post:
+          is: [ secured ]
+          description: >
+            Approves an AUTHORIZED or IN_APPROVAL forecast at the supervisory node it waits at. The
+            forecast is APPROVED at a node with a supply line for the program or without a parent;
+            otherwise it moves IN_APPROVAL to the parent node. Requires VACCINE_FORECAST_APPROVE for
+            the forecast's program and facility, and through a role at the forecast's node.
+          responses:
+            200:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+                  schema: forecast
+            400:
+              body:
+                application/json:
+                  schema: localizedErrorResponse
+            401:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+            403:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+                  schema: localizedErrorResponse
+            404:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+                  schema: localizedErrorResponse
+      /reject:
+        post:
+          is: [ secured ]
+          description: >
+            Rejects an AUTHORIZED or IN_APPROVAL forecast, with at least one rejection reason. The
+            forecast leaves the approval chain and can be prepared or submitted again. Requires
+            VACCINE_FORECAST_APPROVE as approve does.
+          body:
+            application/json:
+              schema: forecastRejectionRequest
+          responses:
+            200:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+                  schema: forecast
+            400:
+              body:
+                application/json:
+                  schema: localizedErrorResponse
+            401:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+            403:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+                  schema: localizedErrorResponse
+            404:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+                  schema: localizedErrorResponse
