@@ -217,9 +217,7 @@ public class PermissionService {
    */
   public void hasPermissionForSupervisoryNodes(List<String> rightNames,
       Set<Pair<UUID, UUID>> programNodePairs) {
-    OAuth2Authentication authentication = (OAuth2Authentication) SecurityContextHolder
-            .getContext()
-            .getAuthentication();
+    OAuth2Authentication authentication = currentAuthentication();
 
     boolean hasPermission = authentication.isClientOnly()
         ? checkServiceToken(false, authentication).getResult()
@@ -239,9 +237,7 @@ public class PermissionService {
    * @param program    the unique identifier of the program.
    */
   public void hasPermissionForProgram(List<String> rightNames, UUID program) {
-    OAuth2Authentication authentication = (OAuth2Authentication) SecurityContextHolder
-            .getContext()
-            .getAuthentication();
+    OAuth2Authentication authentication = currentAuthentication();
 
     boolean hasPermission;
     if (authentication.isClientOnly()) {
@@ -277,10 +273,7 @@ public class PermissionService {
    * @return pairs of program id (left) and facility id (right), or empty for no restriction.
    */
   public Optional<Set<Pair<UUID, UUID>>> getViewableProgramFacilityPairs() {
-    OAuth2Authentication authentication = (OAuth2Authentication) SecurityContextHolder
-            .getContext()
-            .getAuthentication();
-    if (authentication.isClientOnly()) {
+    if (currentAuthentication().isClientOnly()) {
       return Optional.empty();
     }
 
@@ -323,9 +316,7 @@ public class PermissionService {
 
   private ResultDto<Boolean> getRightResult(String rightName, UUID program, UUID facility,
                                             boolean allowApiKey) {
-    OAuth2Authentication authentication = (OAuth2Authentication) SecurityContextHolder
-            .getContext()
-            .getAuthentication();
+    OAuth2Authentication authentication = currentAuthentication();
 
     return authentication.isClientOnly()
             ? checkServiceToken(allowApiKey, authentication)
@@ -343,6 +334,10 @@ public class PermissionService {
       throw new PermissionMessageException(new Message(MessageKeys.ERROR_PERMISSION_CHECK_FAILED,
               httpException.getMessage()), httpException);
     }
+  }
+
+  private OAuth2Authentication currentAuthentication() {
+    return (OAuth2Authentication) SecurityContextHolder.getContext().getAuthentication();
   }
 
   private ResultDto<Boolean> checkServiceToken(boolean allowApiKey,
