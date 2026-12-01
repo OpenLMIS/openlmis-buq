@@ -151,7 +151,16 @@ public class PermissionService {
     }
   }
 
-  private boolean hasAnyRight(List<String> rightNames, UUID program, UUID facility) {
+  /**
+   * Checks if the user has any of the given rights for the given program and facility, without
+   * throwing. A service token has every right; an API-key client has none.
+   *
+   * @param rightNames names of the rights to check.
+   * @param program    the unique identifier of the program.
+   * @param facility   the unique identifier of the facility.
+   * @return whether the user has at least one of the rights.
+   */
+  public boolean hasAnyRight(List<String> rightNames, UUID program, UUID facility) {
     for (String name : rightNames) {
       ResultDto<Boolean> result = getRightResult(name, program, facility, false);
 

@@ -59,7 +59,6 @@ import org.openlmis.buq.domain.buq.Rejection;
 import org.openlmis.buq.domain.productgroup.ProductGroup;
 import org.openlmis.buq.domain.sourceoffund.SourceOfFund;
 import org.openlmis.buq.dto.BottomUpQuantificationGroupCostsData;
-import org.openlmis.buq.dto.ResultDto;
 import org.openlmis.buq.dto.buq.BottomUpQuantificationDto;
 import org.openlmis.buq.dto.buq.BottomUpQuantificationLineItemDto;
 import org.openlmis.buq.dto.buq.RejectionDto;
@@ -72,7 +71,6 @@ import org.openlmis.buq.dto.referencedata.MinimalFacilityDto;
 import org.openlmis.buq.dto.referencedata.ObjectReferenceDto;
 import org.openlmis.buq.dto.referencedata.ProcessingPeriodDto;
 import org.openlmis.buq.dto.referencedata.ProgramDto;
-import org.openlmis.buq.dto.referencedata.RightDto;
 import org.openlmis.buq.dto.referencedata.SupervisoryNodeDto;
 import org.openlmis.buq.dto.referencedata.SupplyLineDto;
 import org.openlmis.buq.dto.referencedata.UserDto;
@@ -94,10 +92,8 @@ import org.openlmis.buq.service.referencedata.FacilityReferenceDataService;
 import org.openlmis.buq.service.referencedata.OrderableReferenceDataService;
 import org.openlmis.buq.service.referencedata.PeriodReferenceDataService;
 import org.openlmis.buq.service.referencedata.ProgramReferenceDataService;
-import org.openlmis.buq.service.referencedata.RightReferenceDataService;
 import org.openlmis.buq.service.referencedata.SupervisoryNodeReferenceDataService;
 import org.openlmis.buq.service.referencedata.SupplyLineReferenceDataService;
-import org.openlmis.buq.service.referencedata.UserReferenceDataService;
 import org.openlmis.buq.service.remark.RemarkService;
 import org.openlmis.buq.service.role.PermissionService;
 import org.openlmis.buq.util.AuthenticationHelper;
@@ -159,16 +155,10 @@ public class BottomUpQuantificationService {
   private SourceOfFundRepository sourceOfFundRepository;
 
   @Autowired
-  private UserReferenceDataService userReferenceDataService;
-
-  @Autowired
   private RejectionService rejectionService;
 
   @Autowired
   private BottomUpQuantificationStatusChangeRepository bottomUpQuantificationStatusChangeRepository;
-
-  @Autowired
-  private RightReferenceDataService rightReferenceDataService;
 
   @Autowired
   private SupervisoryNodeReferenceDataService supervisoryNodeReferenceDataService;
@@ -859,30 +849,16 @@ public class BottomUpQuantificationService {
   }
 
   private boolean checkFacilityTypeAndPermission(FacilityDto facility, UUID programId) {
-    UserDto user = authenticationHelper.getCurrentUser();
-    RightDto mohRight = rightReferenceDataService.findRight(MOH_APPROVAL_RIGHT_NAME);
-    ResultDto<Boolean> hasMohRight = new ResultDto<>();
-    if (mohRight != null) {
-      hasMohRight = userReferenceDataService
-          .hasRight(user.getId(), mohRight.getId(), programId, facility.getId(), null);
-    } else {
-      hasMohRight.setResult(false);
-    }
+    boolean hasMohRight = permissionService.hasAnyRight(
+        Collections.singletonList(MOH_APPROVAL_RIGHT_NAME), programId, facility.getId());
+    boolean hasPoralgRight = permissionService.hasAnyRight(
+        Collections.singletonList(PORALG_APPROVAL_RIGHT_NAME), programId, facility.getId());
 
-    RightDto poralgRight = rightReferenceDataService.findRight(PORALG_APPROVAL_RIGHT_NAME);
-    ResultDto<Boolean> hasPoralgRight = new ResultDto<>();
-    if (poralgRight != null) {
-      hasPoralgRight = userReferenceDataService
-          .hasRight(user.getId(), poralgRight.getId(), programId, facility.getId(), null);
-    } else {
-      hasPoralgRight.setResult(false);
-    }
-
-    if (hasMohRight.getResult() && hasPoralgRight.getResult()) {
+    if (hasMohRight && hasPoralgRight) {
       return true;
-    } else if (Boolean.TRUE.equals(hasPoralgRight.getResult())) {
+    } else if (hasPoralgRight) {
       return facility.getType().isPrimaryHealthCare();
-    } else if (Boolean.TRUE.equals(hasMohRight.getResult())) {
+    } else if (hasMohRight) {
       return !facility.getType().isPrimaryHealthCare();
     }
 

@@ -23,6 +23,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.openlmis.buq.service.buq.BottomUpQuantificationService.APPROVE_BUQ_RIGHT_NAME;
@@ -53,7 +54,6 @@ import org.openlmis.buq.builder.BottomUpQuantificationLineItemDataBuilder;
 import org.openlmis.buq.builder.FacilityDtoDataBuilder;
 import org.openlmis.buq.builder.ProcessingPeriodDtoDataBuilder;
 import org.openlmis.buq.builder.ProgramDtoDataBuilder;
-import org.openlmis.buq.builder.RightDtoDataBuilder;
 import org.openlmis.buq.builder.UserDtoDataBuilder;
 import org.openlmis.buq.domain.BaseEntity;
 import org.openlmis.buq.domain.buq.BottomUpQuantification;
@@ -62,7 +62,6 @@ import org.openlmis.buq.domain.buq.BottomUpQuantificationStatus;
 import org.openlmis.buq.domain.buq.BottomUpQuantificationStatusChange;
 import org.openlmis.buq.domain.buq.Rejection;
 import org.openlmis.buq.dto.BottomUpQuantificationGroupCostsData;
-import org.openlmis.buq.dto.ResultDto;
 import org.openlmis.buq.dto.buq.BottomUpQuantificationDto;
 import org.openlmis.buq.dto.buq.BottomUpQuantificationLineItemDto;
 import org.openlmis.buq.dto.buq.RejectionDto;
@@ -72,7 +71,6 @@ import org.openlmis.buq.dto.referencedata.FacilityDto;
 import org.openlmis.buq.dto.referencedata.FacilityTypeDto;
 import org.openlmis.buq.dto.referencedata.ProcessingPeriodDto;
 import org.openlmis.buq.dto.referencedata.ProgramDto;
-import org.openlmis.buq.dto.referencedata.RightDto;
 import org.openlmis.buq.dto.referencedata.SupervisoryNodeDto;
 import org.openlmis.buq.dto.referencedata.SupportedProgramDto;
 import org.openlmis.buq.dto.referencedata.UserDto;
@@ -90,10 +88,8 @@ import org.openlmis.buq.service.referencedata.FacilityReferenceDataService;
 import org.openlmis.buq.service.referencedata.OrderableReferenceDataService;
 import org.openlmis.buq.service.referencedata.PeriodReferenceDataService;
 import org.openlmis.buq.service.referencedata.ProgramReferenceDataService;
-import org.openlmis.buq.service.referencedata.RightReferenceDataService;
 import org.openlmis.buq.service.referencedata.SupervisoryNodeReferenceDataService;
 import org.openlmis.buq.service.referencedata.SupplyLineReferenceDataService;
-import org.openlmis.buq.service.referencedata.UserReferenceDataService;
 import org.openlmis.buq.service.remark.RemarkService;
 import org.openlmis.buq.service.role.PermissionService;
 import org.openlmis.buq.util.AuthenticationHelper;
@@ -149,9 +145,6 @@ public class BottomUpQuantificationServiceTest {
   private RemarkService remarkService;
 
   @Mock
-  private UserReferenceDataService userReferenceDataService;
-
-  @Mock
   private SupervisoryNodeReferenceDataService supervisoryNodeReferenceDataService;
 
   @Mock
@@ -162,9 +155,6 @@ public class BottomUpQuantificationServiceTest {
 
   @Mock
   private PermissionService permissionService;
-
-  @Mock
-  private RightReferenceDataService rightReferenceDataService;
 
   @Mock
   private ProductGroupRepository productGroupRepository;
@@ -704,6 +694,31 @@ public class BottomUpQuantificationServiceTest {
 
   @Test
   public void shouldCheckFinalApprovalFacilityTypeRightsForBuqProgramAndFacility() {
+    BottomUpQuantification buq = stubHospitalBuqForFinalApproval();
+    stubFinalApprovalRights(true, false);
+
+    List<BottomUpQuantificationGroupCostsData> result = bottomUpQuantificationService
+        .getBottomUpQuantificationsForFinalApprovalWithGroupCosts(programId, processingPeriodId,
+            null, PageRequest.of(0, 10));
+
+    assertEquals(1, result.size());
+    verify(bottomUpQuantificationDtoBuilder).buildDto(buq);
+  }
+
+  @Test
+  public void shouldLeaveHospitalBuqOutOfFinalApprovalForPoralgApproverOnly() {
+    BottomUpQuantification buq = stubHospitalBuqForFinalApproval();
+    stubFinalApprovalRights(false, true);
+
+    List<BottomUpQuantificationGroupCostsData> result = bottomUpQuantificationService
+        .getBottomUpQuantificationsForFinalApprovalWithGroupCosts(programId, processingPeriodId,
+            null, PageRequest.of(0, 10));
+
+    assertEquals(0, result.size());
+    verify(bottomUpQuantificationDtoBuilder, never()).buildDto(buq);
+  }
+
+  private BottomUpQuantification stubHospitalBuqForFinalApproval() {
     UUID nodeId = UUID.randomUUID();
     Set<Pair<UUID, UUID>> pairs = Collections.singleton(new ImmutablePair<>(programId, nodeId));
     when(permissionService.getProgramNodePairs(PermissionService.MOH_PORALG_RIGHTS))
@@ -713,35 +728,24 @@ public class BottomUpQuantificationServiceTest {
         .withFacilityId(facilityId)
         .withLineItems(new ArrayList<>())
         .build();
-    Pageable pageable = PageRequest.of(0, 10);
     when(bottomUpQuantificationRepository.searchForFinalApproval(processingPeriodId, pairs,
-        pageable)).thenReturn(new PageImpl<>(Collections.singletonList(buq)));
+        PageRequest.of(0, 10))).thenReturn(new PageImpl<>(Collections.singletonList(buq)));
     when(productGroupRepository.findAll()).thenReturn(new ArrayList<>());
     FacilityTypeDto hospital = new FacilityTypeDto();
     hospital.setPrimaryHealthCare(false);
     when(facilityReferenceDataService.findOne(facilityId))
         .thenReturn(new FacilityDtoDataBuilder().withId(facilityId).withType(hospital)
             .buildAsDto());
-    UserDto user = new UserDtoDataBuilder().buildAsDto();
-    when(authenticationHelper.getCurrentUser()).thenReturn(user);
-    RightDto moh = new RightDtoDataBuilder().buildAsDto();
-    moh.setId(UUID.randomUUID());
-    RightDto poralg = new RightDtoDataBuilder().buildAsDto();
-    poralg.setId(UUID.randomUUID());
-    when(rightReferenceDataService.findRight(PermissionService.MOH_APPROVAL)).thenReturn(moh);
-    when(rightReferenceDataService.findRight(PermissionService.PORALG_APPROVAL))
+    return buq;
+  }
+
+  private void stubFinalApprovalRights(boolean moh, boolean poralg) {
+    when(permissionService.hasAnyRight(
+        Collections.singletonList(PermissionService.MOH_APPROVAL), programId, facilityId))
+        .thenReturn(moh);
+    when(permissionService.hasAnyRight(
+        Collections.singletonList(PermissionService.PORALG_APPROVAL), programId, facilityId))
         .thenReturn(poralg);
-    when(userReferenceDataService.hasRight(user.getId(), moh.getId(), programId, facilityId, null))
-        .thenReturn(new ResultDto<>(true));
-    when(userReferenceDataService.hasRight(user.getId(), poralg.getId(), programId, facilityId,
-        null)).thenReturn(new ResultDto<>(false));
-
-    List<BottomUpQuantificationGroupCostsData> result = bottomUpQuantificationService
-        .getBottomUpQuantificationsForFinalApprovalWithGroupCosts(programId, processingPeriodId,
-            null, pageable);
-
-    assertEquals(1, result.size());
-    verify(bottomUpQuantificationDtoBuilder).buildDto(buq);
   }
 
   private void mockUserHomeFacilityPermission(

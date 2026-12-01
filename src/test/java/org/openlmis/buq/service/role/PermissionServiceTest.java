@@ -141,6 +141,15 @@ public class PermissionServiceTest {
     verify(authenticationHelper, never()).getCurrentUser();
   }
 
+  @Test
+  public void shouldGrantAnyRightToServiceTokenWithoutUserLookup() {
+    stubClient(SERVICE_CLIENT_ID);
+
+    assertTrue(permissionService.hasAnyRight(
+        Collections.singletonList(MOH_APPROVAL), programId, facilityId));
+    verify(authenticationHelper, never()).getCurrentUser();
+  }
+
   @Test(expected = PermissionMessageException.class)
   public void shouldDenyApiKeyClient() {
     stubClient(API_KEY_PREFIX + "abc");
