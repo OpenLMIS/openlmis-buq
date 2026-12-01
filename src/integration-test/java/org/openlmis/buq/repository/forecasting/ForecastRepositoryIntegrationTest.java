@@ -16,10 +16,14 @@
 package org.openlmis.buq.repository.forecasting;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
 
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
 import javax.persistence.EntityManager;
 import org.junit.Before;
@@ -37,6 +41,10 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.repository.CrudRepository;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @SuppressWarnings("PMD.TooManyMethods")
 public class ForecastRepositoryIntegrationTest extends
@@ -53,6 +61,9 @@ public class ForecastRepositoryIntegrationTest extends
 
   @Autowired
   private JdbcTemplate jdbcTemplate;
+
+  @Autowired
+  private PlatformTransactionManager transactionManager;
 
   private PopulationSegment segment;
 
@@ -140,6 +151,33 @@ public class ForecastRepositoryIntegrationTest extends
     assertThat(forecastRepository.findByFacilityIdAndProgramIdAndTargetYear(
         forecast.getFacilityId(), forecast.getProgramId(), forecast.getTargetYear() + 1))
         .isEmpty();
+  }
+
+  @Test
+  @Transactional(propagation = Propagation.NOT_SUPPORTED)
+  public void shouldLockFoundForecastUntilTransactionEnds() {
+    UUID id = UUID.randomUUID();
+    UUID facilityId = UUID.randomUUID();
+    UUID programId = UUID.randomUUID();
+    jdbcTemplate.update("INSERT INTO buq.forecasts (id, facilityId, programId, targetYear, "
+        + "status, catchmentPopulation) VALUES (?, ?, ?, 2027, 'DRAFT', 1000)",
+        id, facilityId, programId);
+    ExecutorService otherConnection = Executors.newSingleThreadExecutor();
+
+    try {
+      Throwable lockAttempt = new TransactionTemplate(transactionManager).execute(status -> {
+        forecastRepository.findByFacilityIdAndProgramIdAndTargetYear(facilityId, programId, 2027);
+        return catchThrowable(() -> otherConnection.submit(() -> jdbcTemplate.queryForList(
+            "SELECT id FROM buq.forecasts WHERE id = ? FOR UPDATE NOWAIT", id)).get());
+      });
+
+      assertThat(lockAttempt)
+          .isInstanceOf(ExecutionException.class)
+          .hasStackTraceContaining("could not obtain lock");
+    } finally {
+      otherConnection.shutdown();
+      jdbcTemplate.update("DELETE FROM buq.forecasts WHERE id = ?", id);
+    }
   }
 
   @Test
