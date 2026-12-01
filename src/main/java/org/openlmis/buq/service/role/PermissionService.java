@@ -75,7 +75,16 @@ public class PermissionService {
     hasPermission(rightName, null, null);
   }
 
-  private void hasPermission(String rightName, UUID program, UUID facility) {
+  /**
+   * Checks if the user has the given right for the given program and facility. Referencedata
+   * accepts a program only together with a facility; with neither, the right is checked
+   * regardless of program and facility.
+   *
+   * @param rightName name of the right to check.
+   * @param program   the unique identifier of the program.
+   * @param facility  the unique identifier of the facility.
+   */
+  public void hasPermission(String rightName, UUID program, UUID facility) {
     ResultDto<Boolean> result = getRightResult(rightName, program, facility, false);
     if (null == result || !result.getResult()) {
       throw new PermissionMessageException(
