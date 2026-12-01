@@ -177,6 +177,8 @@ public class ForecastRepositoryIntegrationTest extends
     } finally {
       otherConnection.shutdown();
       jdbcTemplate.update("DELETE FROM buq.forecasts WHERE id = ?", id);
+      // without a test transaction, setUp's segment was committed too
+      jdbcTemplate.update("DELETE FROM buq.population_segments WHERE id = ?", segment.getId());
     }
   }
 
