@@ -17,6 +17,7 @@ package org.openlmis.buq.service.forecasting;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.Assertions.entry;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
@@ -33,6 +34,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -76,6 +78,7 @@ import org.openlmis.buq.service.referencedata.OrderableReferenceDataService;
 import org.openlmis.buq.service.referencedata.ProgramReferenceDataService;
 import org.openlmis.buq.util.AuthenticationHelper;
 import org.openlmis.buq.util.FacilitySupportsProgramHelper;
+import org.springframework.context.support.ResourceBundleMessageSource;
 
 @SuppressWarnings({"PMD.TooManyMethods", "PMD.ExcessiveImports"})
 @RunWith(MockitoJUnitRunner.class)
@@ -209,6 +212,22 @@ public class ForecastServiceTest {
           .hasMessageContaining(MessageKeys.ERROR_FORECAST_CATCHMENT_POPULATION_INVALID);
     }
     verify(forecastRepository, never()).saveAndFlush(any(Forecast.class));
+  }
+
+  @Test
+  public void shouldShowInvalidExtraDataCatchmentAsGiven() {
+    ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
+    messageSource.setBasename("messages");
+    for (Object value : Arrays.asList(12000.5, 3000000000L)) {
+      facility = facilityWithCatchment(value);
+      givenFacilityAndProgram();
+
+      Throwable thrown = catchThrowable(() -> prepare(null));
+
+      assertThat(((ValidationMessageException) thrown).asMessage()
+          .localMessage(messageSource, Locale.ENGLISH).asMessage())
+          .contains("Invalid catchmentPopulation: " + value + ".");
+    }
   }
 
   @Test
