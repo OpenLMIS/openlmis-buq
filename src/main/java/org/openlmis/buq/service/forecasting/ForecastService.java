@@ -21,6 +21,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -239,7 +240,8 @@ public class ForecastService {
   @Transactional
   public Forecast reject(Forecast forecast, ForecastRejectionRequest request) {
     if (null == request || null == request.getRejectionReasonIds()
-        || request.getRejectionReasonIds().isEmpty()) {
+        || request.getRejectionReasonIds().isEmpty()
+        || request.getRejectionReasonIds().contains(null)) {
       throw new ValidationMessageException(MessageKeys.ERROR_FORECAST_REJECTION_REASON_REQUIRED);
     }
 
@@ -250,7 +252,8 @@ public class ForecastService {
 
     ForecastRejection rejection = new ForecastRejection();
     rejection.setStatusChange(statusChange);
-    rejection.setRejectionReasonIds(new ArrayList<>(request.getRejectionReasonIds()));
+    rejection.setRejectionReasonIds(
+        new ArrayList<>(new LinkedHashSet<>(request.getRejectionReasonIds())));
     rejection.setGeneralComments(request.getGeneralComments());
     forecastRejectionRepository.save(rejection);
 
