@@ -15,6 +15,7 @@
 
 package org.openlmis.buq.repository.forecasting;
 
+import java.util.Optional;
 import java.util.UUID;
 import org.javers.spring.annotation.JaversSpringDataAuditable;
 import org.openlmis.buq.domain.forecasting.Forecast;
@@ -28,6 +29,9 @@ import org.springframework.data.repository.PagingAndSortingRepository;
 public interface ForecastRepository extends
     PagingAndSortingRepository<Forecast, UUID>,
     BaseAuditableRepository<Forecast, UUID> {
+
+  Optional<Forecast> findByFacilityIdAndProgramIdAndTargetYear(UUID facilityId, UUID programId,
+      Integer targetYear);
 
   @Query(value = "SELECT\n"
       + "    f.*\n"

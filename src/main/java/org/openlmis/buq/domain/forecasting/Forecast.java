@@ -92,6 +92,16 @@ public class Forecast extends BaseTimestampedEntity {
   }
 
   /**
+   * Replaces all line items. Re-adding an orderable the forecast already had needs a flush
+   * between clearing (an empty list) and adding, because Hibernate flushes the new rows before
+   * the orphan deletes and the (forecast, orderable) pair is unique.
+   */
+  public void replaceLineItems(List<ForecastLineItem> newLineItems) {
+    lineItems.clear();
+    newLineItems.forEach(this::addLineItem);
+  }
+
+  /**
    * Records the current status as a status change made by the given user.
    */
   public ForecastStatusChange addStatusChange(UUID authorId) {
