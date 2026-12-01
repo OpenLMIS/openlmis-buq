@@ -136,6 +136,8 @@ public abstract class MessageKeys {
   public static final String ERROR_FORECAST_NOT_FOUND = join(ERROR_PREFIX, FORECAST, NOT_FOUND);
   public static final String ERROR_FORECAST_SUPERVISORY_NODE_NOT_FOUND = join(ERROR_PREFIX,
       FORECAST, "supervisoryNode", NOT_FOUND);
+  public static final String ERROR_FORECAST_SUPERVISORY_NODE_MISSING = join(ERROR_PREFIX,
+      FORECAST, "supervisoryNode", "missing");
   public static final String ERROR_FORECAST_REJECTION_REASON_REQUIRED = join(ERROR_PREFIX,
       FORECAST, "rejection", "reasonRequired");
   public static final String ERROR_FORECAST_SEARCH_PARAMETER_INVALID = join(ERROR_PREFIX,

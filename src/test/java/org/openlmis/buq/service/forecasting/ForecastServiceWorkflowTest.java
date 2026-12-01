@@ -278,6 +278,19 @@ public class ForecastServiceWorkflowTest {
   }
 
   @Test
+  public void shouldRefuseApproveWhenNodeNoLongerExists() {
+    Forecast forecast = forecastAtNode(AUTHORIZED);
+    when(supervisoryNodeReferenceDataService.findOne(nodeId)).thenReturn(null);
+
+    assertThatThrownBy(() -> forecastService.approve(forecast))
+        .isInstanceOf(ValidationMessageException.class)
+        .hasMessage(MessageKeys.ERROR_FORECAST_SUPERVISORY_NODE_MISSING + ": " + nodeId);
+    assertThat(forecast.getStatus()).isEqualTo(AUTHORIZED);
+    assertThat(forecast.getStatusChanges()).isEmpty();
+    verify(forecastRepository, never()).save(any());
+  }
+
+  @Test
   public void shouldNotLookUpNodeWhenApprovingFromWrongStatus() {
     Forecast forecast = forecastAtNode(DRAFT);
 
