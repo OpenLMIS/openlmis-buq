@@ -324,8 +324,23 @@ public class ForecastServiceWorkflowTest {
   }
 
   @Test
+  public void shouldStoreEachRejectionReasonOnce() {
+    Forecast forecast = forecastAtNode(AUTHORIZED);
+    UUID reasonId = UUID.randomUUID();
+    givenSaveReturnsArgument();
+
+    forecastService.reject(forecast,
+        new ForecastRejectionRequest(Arrays.asList(reasonId, reasonId), null));
+
+    ArgumentCaptor<ForecastRejection> captor = ArgumentCaptor.forClass(ForecastRejection.class);
+    verify(forecastRejectionRepository).save(captor.capture());
+    assertThat(captor.getValue().getRejectionReasonIds()).containsExactly(reasonId);
+  }
+
+  @Test
   public void shouldRefuseRejectWithoutReason() {
-    for (List<UUID> reasonIds : Arrays.asList(null, Collections.<UUID>emptyList())) {
+    for (List<UUID> reasonIds : Arrays.asList(null, Collections.<UUID>emptyList(),
+        Collections.<UUID>singletonList(null), Arrays.asList(UUID.randomUUID(), null))) {
       Forecast forecast = forecastAtNode(AUTHORIZED);
 
       assertThatThrownBy(() -> forecastService.reject(forecast,
