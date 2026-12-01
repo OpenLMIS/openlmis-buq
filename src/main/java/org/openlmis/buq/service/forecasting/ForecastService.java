@@ -111,8 +111,9 @@ public class ForecastService {
 
   /**
    * Creates a DRAFT forecast for the facility, program and year, or recalculates the line items
-   * of an existing DRAFT. The catchment population comes from the argument or, when it is null,
-   * from the facility's extra data.
+   * of an existing DRAFT. A REJECTED forecast goes back to DRAFT and is recalculated. The
+   * catchment population comes from the argument or, when it is null, from the facility's extra
+   * data.
    */
   @Transactional
   public PreparedForecast prepare(UUID facilityId, UUID programId, Integer targetYear,
@@ -126,7 +127,8 @@ public class ForecastService {
 
     Optional<Forecast> existing = forecastRepository
         .findByFacilityIdAndProgramIdAndTargetYear(facilityId, programId, targetYear);
-    existing.filter(forecast -> ForecastStatus.DRAFT != forecast.getStatus())
+    existing.filter(forecast -> ForecastStatus.DRAFT != forecast.getStatus()
+            && ForecastStatus.REJECTED != forecast.getStatus())
         .ifPresent(forecast -> {
           throw new ValidationMessageException(
               new Message(MessageKeys.ERROR_FORECAST_NOT_DRAFT, forecast.getStatus()));
@@ -309,6 +311,9 @@ public class ForecastService {
   // (forecast, orderable) pair requires. A plain flush, not a save, so the audit log doesn't
   // record the emptied draft as a change of its own.
   private Forecast emptyDraft(Forecast draft, int catchment) {
+    if (ForecastStatus.REJECTED == draft.getStatus()) {
+      draft.reopen(currentUserId());
+    }
     draft.setCatchmentPopulation(catchment);
     draft.replaceLineItems(Collections.emptyList());
     forecastRepository.flush();
