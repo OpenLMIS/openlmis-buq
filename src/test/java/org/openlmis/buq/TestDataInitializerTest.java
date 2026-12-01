@@ -43,6 +43,15 @@ public class TestDataInitializerTest {
   private Resource supplyRatioResource;
 
   @Mock
+  private Resource forecastResource;
+
+  @Mock
+  private Resource forecastLineItemResource;
+
+  @Mock
+  private Resource forecastStatusChangeResource;
+
+  @Mock
   private Resource2Db loader;
 
   @InjectMocks
@@ -58,6 +67,11 @@ public class TestDataInitializerTest {
     order.verify(loader)
         .insertToDbFromCsv("buq.forecasting_settings", forecastingSettingResource);
     order.verify(loader).insertToDbFromCsv("buq.supply_ratios", supplyRatioResource);
+    order.verify(loader).insertToDbFromCsv("buq.forecasts", forecastResource);
+    order.verify(loader)
+        .insertToDbFromCsv("buq.forecast_line_items", forecastLineItemResource);
+    order.verify(loader)
+        .insertToDbFromCsv("buq.forecast_status_changes", forecastStatusChangeResource);
   }
 
 }
