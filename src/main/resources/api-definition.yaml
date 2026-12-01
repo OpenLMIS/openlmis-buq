@@ -2039,8 +2039,9 @@ resourceTypes:
           item per product of the program that has a forecasting setting and one supply line item
           per supply reached through a supply ratio. Without catchmentPopulation in the body, the
           facility's extraData.catchmentPopulation is used. An existing DRAFT gets its line items
-          recalculated; a forecast in any other status is refused. Requires
-          VACCINE_FORECAST_PREPARE for the program and facility.
+          recalculated, and a REJECTED forecast goes back to DRAFT and is recalculated; a forecast
+          in any other status is refused. Requires VACCINE_FORECAST_PREPARE for the program and
+          facility.
         body:
           application/json:
             schema: forecastPrepareRequest
