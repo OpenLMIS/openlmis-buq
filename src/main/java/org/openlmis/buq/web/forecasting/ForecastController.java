@@ -164,8 +164,8 @@ public class ForecastController extends BaseController {
 
   /**
    * Prepares a DRAFT forecast for the facility, program and year, or recalculates an existing
-   * DRAFT. The body is validated before the right check, which needs both ids: without them the
-   * right would be checked regardless of program and facility.
+   * DRAFT or REJECTED one as a DRAFT. The body is validated before the right check, which needs
+   * both ids: without them the right would be checked regardless of program and facility.
    */
   @PostMapping("/prepare")
   @ResponseStatus(HttpStatus.CREATED)
