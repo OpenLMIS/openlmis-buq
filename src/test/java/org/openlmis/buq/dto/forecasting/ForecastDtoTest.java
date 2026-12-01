@@ -17,18 +17,26 @@ package org.openlmis.buq.dto.forecasting;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.UUID;
 import nl.jqno.equalsverifier.EqualsVerifier;
 import nl.jqno.equalsverifier.Warning;
 import org.junit.Test;
 import org.openlmis.buq.ToStringTestUtils;
 import org.openlmis.buq.builder.ForecastDataBuilder;
 import org.openlmis.buq.builder.ForecastLineItemDataBuilder;
+import org.openlmis.buq.builder.ForecastRejectionDataBuilder;
 import org.openlmis.buq.builder.OrderableDtoDataBuilder;
 import org.openlmis.buq.builder.PopulationSegmentDataBuilder;
 import org.openlmis.buq.domain.forecasting.Forecast;
 import org.openlmis.buq.domain.forecasting.ForecastLineItem;
 import org.openlmis.buq.domain.forecasting.ForecastLineItemType;
+import org.openlmis.buq.domain.forecasting.ForecastRejection;
+import org.openlmis.buq.domain.forecasting.ForecastStatus;
+import org.openlmis.buq.domain.forecasting.ForecastStatusChange;
 import org.openlmis.buq.dto.referencedata.BasicOrderableDto;
 
 public class ForecastDtoTest {
@@ -58,12 +66,18 @@ public class ForecastDtoTest {
         .withRedefinedSuperclass()
         .suppress(Warning.NONFINAL_FIELDS)
         .verify();
+    EqualsVerifier
+        .forClass(ForecastStatusChangeDto.class)
+        .withRedefinedSuperclass()
+        .suppress(Warning.NONFINAL_FIELDS)
+        .verify();
   }
 
   @Test
   public void shouldImplementToString() {
     ToStringTestUtils.verify(ForecastDto.class, new ForecastDto());
     ToStringTestUtils.verify(ForecastLineItemDto.class, new ForecastLineItemDto());
+    ToStringTestUtils.verify(ForecastStatusChangeDto.class, new ForecastStatusChangeDto());
   }
 
   @Test
@@ -121,6 +135,58 @@ public class ForecastDtoTest {
     assertThat(product.getId()).isEqualTo(unconfigured.getId());
     assertThat(product.getProductCode()).isEqualTo("U-1");
     assertThat(product.getFullProductName()).isEqualTo("Unconfigured product");
+  }
+
+  @Test
+  public void shouldExportStatusHistoryWithRejectionsInOccurrenceOrder() {
+    Forecast rejected = new ForecastDataBuilder().withStatus(ForecastStatus.REJECTED).build();
+    UUID authorId = UUID.randomUUID();
+    ForecastStatusChange submitted = statusChange(rejected, ForecastStatus.SUBMITTED, authorId, 1);
+    ForecastStatusChange rejection = statusChange(rejected, ForecastStatus.REJECTED, authorId, 2);
+    rejected.getStatusChanges().addAll(Arrays.asList(rejection, submitted));
+    ForecastRejection rejectionRecord = new ForecastRejectionDataBuilder()
+        .withStatusChange(rejection)
+        .build();
+
+    ForecastDto dto = ForecastDto.newInstance(rejected,
+        Collections.singletonMap(rejection.getId(), rejectionRecord));
+
+    assertThat(dto.getSupervisoryNodeId()).isEqualTo(rejected.getSupervisoryNodeId());
+    assertThat(dto.getLineItems()).isEmpty();
+    assertThat(dto.getProductsWithoutSetting()).isNull();
+    assertThat(dto.getStatusChanges()).extracting(ForecastStatusChangeDto::getStatus)
+        .containsExactly(ForecastStatus.SUBMITTED, ForecastStatus.REJECTED);
+    ForecastStatusChangeDto first = dto.getStatusChanges().get(0);
+    assertThat(first.getId()).isEqualTo(submitted.getId());
+    assertThat(first.getAuthorId()).isEqualTo(authorId);
+    assertThat(first.getOccurredDate()).isEqualTo(submitted.getOccurredDate());
+    assertThat(first.getRejection()).isNull();
+    ForecastStatusChangeDto.Rejection exported = dto.getStatusChanges().get(1).getRejection();
+    assertThat(exported.getRejectionReasonIds())
+        .isEqualTo(rejectionRecord.getRejectionReasonIds());
+    assertThat(exported.getGeneralComments()).isEqualTo(rejectionRecord.getGeneralComments());
+  }
+
+  @Test
+  public void shouldLeaveLineItemsHistoryAndProductsOutOfSummary() {
+    forecast.addStatusChange(UUID.randomUUID());
+
+    ForecastDto dto = ForecastDto.newSummary(forecast);
+
+    assertThat(dto.getId()).isEqualTo(forecast.getId());
+    assertThat(dto.getStatus()).isEqualTo(forecast.getStatus());
+    assertThat(dto.getSupervisoryNodeId()).isEqualTo(forecast.getSupervisoryNodeId());
+    assertThat(dto.getLineItems()).isNull();
+    assertThat(dto.getStatusChanges()).isNull();
+    assertThat(dto.getProductsWithoutSetting()).isNull();
+  }
+
+  private ForecastStatusChange statusChange(Forecast owner, ForecastStatus status, UUID authorId,
+      int day) {
+    ForecastStatusChange statusChange = ForecastStatusChange.newInstance(owner, authorId, status);
+    statusChange.setId(UUID.randomUUID());
+    statusChange.setOccurredDate(ZonedDateTime.of(2027, 1, day, 0, 0, 0, 0, ZoneOffset.UTC));
+    return statusChange;
   }
 
 }
