@@ -20,5 +20,12 @@ loads them in foreign-key order when the `demo-data` profile is active.
   dose (syringe005ml for bcg20, syringe05ml for the others), 1.11 reconstitution syringes
   (syringe5ml) per vial of bcg20 and measles10, and one safety box per 100 syringes. Rotavirus is
   oral and has none.
+- `buq.forecasts.csv`, `buq.forecast_line_items.csv`, `buq.forecast_status_changes.csv`: two
+  forecasts at facility N007 (`4774fc63-a0c8-4a29-a01d-5b6b48632175`) for EPI. 2026 is APPROVED:
+  prepared, submitted and authorized by vnurse1, approved by divo1 at SN-CUAMBA-DIST. 2027 is a
+  DRAFT prepared by vnurse1. They were produced by the forecast endpoints from the settings and
+  ratios above and exported, the 2026 one dated a year back. After a change to the settings, the
+  ratios or the calculation, regenerate them the same way so the line items stay what preparing
+  the forecast would give.
 
-The orderable, program and facility ids are those of the referencedata demo data.
+The orderable, program, facility and user ids are those of the referencedata demo data.
