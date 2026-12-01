@@ -1,0 +1,79 @@
+{
+  "type": "object",
+  "$schema": "http://json-schema.org/draft-04/schema",
+  "title": "Forecast",
+  "description": "A population-based forecast of a facility, program and target year",
+  "properties": {
+    "id": {
+      "type": "string",
+      "title": "id"
+    },
+    "facilityId": {
+      "type": "string",
+      "title": "facilityId"
+    },
+    "programId": {
+      "type": "string",
+      "title": "programId"
+    },
+    "targetYear": {
+      "type": "integer",
+      "title": "targetYear"
+    },
+    "status": {
+      "type": "string",
+      "title": "status"
+    },
+    "catchmentPopulation": {
+      "type": "integer",
+      "title": "catchmentPopulation",
+      "description": "The value the forecast was prepared with"
+    },
+    "lineItems": {
+      "type": "array",
+      "title": "lineItems",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "orderableId": { "type": "string" },
+          "type": {
+            "type": "string",
+            "description": "VACCINE or SUPPLY; a supply line item has only orderableId and forecastedAmount"
+          },
+          "populationSegmentId": { "type": ["string", "null"] },
+          "dosesPerTarget": { "type": ["integer", "null"] },
+          "coveragePercentage": { "type": ["number", "null"] },
+          "wastagePercentage": { "type": ["number", "null"] },
+          "bufferMonths": { "type": ["number", "null"] },
+          "targetPopulation": { "type": ["integer", "null"] },
+          "annualDemand": { "type": ["integer", "null"] },
+          "bufferStock": { "type": ["integer", "null"] },
+          "forecastedAmount": { "type": "integer" }
+        },
+        "required": ["orderableId", "type", "forecastedAmount"]
+      }
+    },
+    "productsWithoutSetting": {
+      "type": "array",
+      "title": "productsWithoutSetting",
+      "description": "Products of the program with no forecasting setting that are not a supply of a supply ratio either",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "productCode": { "type": "string" },
+          "fullProductName": { "type": "string" }
+        }
+      }
+    }
+  },
+  "required": [
+    "facilityId",
+    "programId",
+    "targetYear",
+    "status",
+    "catchmentPopulation",
+    "lineItems"
+  ]
+}

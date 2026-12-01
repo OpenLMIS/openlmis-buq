@@ -46,6 +46,8 @@ schemas:
 - supplyRatioPage: !include schemas/supplyRatioPage.json
 - forecastingSetting: !include schemas/forecastingSetting.json
 - forecastingSettingPage: !include schemas/forecastingSettingPage.json
+- forecast: !include schemas/forecast.json
+- forecastPrepareRequest: !include schemas/forecastPrepareRequest.json
 
 - remarkArray: |
     {
@@ -2027,3 +2029,46 @@ resourceTypes:
               body:
                 application/json:
                   schema: localizedErrorResponse
+  /forecasts:
+    displayName: forecasts
+    /prepare:
+      post:
+        is: [ secured ]
+        description: >
+          Prepares a DRAFT forecast for a facility, program and target year, with one vaccine line
+          item per product of the program that has a forecasting setting and one supply line item
+          per supply reached through a supply ratio. Without catchmentPopulation in the body, the
+          facility's extraData.catchmentPopulation is used. An existing DRAFT gets its line items
+          recalculated; a forecast in any other status is refused. Requires
+          VACCINE_FORECAST_PREPARE for the program and facility.
+        body:
+          application/json:
+            schema: forecastPrepareRequest
+        responses:
+          201:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+                schema: forecast
+          400:
+            body:
+              application/json:
+                schema: localizedErrorResponse
+          401:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+          403:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+                schema: localizedErrorResponse
+          404:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+                schema: localizedErrorResponse
