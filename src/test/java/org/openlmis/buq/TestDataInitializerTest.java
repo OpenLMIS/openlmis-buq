@@ -15,11 +15,12 @@
 
 package org.openlmis.buq;
 
-import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.inOrder;
 
 import java.io.IOException;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnitRunner;
@@ -36,6 +37,12 @@ public class TestDataInitializerTest {
   private Resource populationSegmentResource;
 
   @Mock
+  private Resource forecastingSettingResource;
+
+  @Mock
+  private Resource supplyRatioResource;
+
+  @Mock
   private Resource2Db loader;
 
   @InjectMocks
@@ -45,8 +52,12 @@ public class TestDataInitializerTest {
   public void shouldLoadData() throws IOException {
     initializer.run();
 
-    verify(loader).insertToDbFromCsv("buq.sources_of_funds", sourceOfFundResource);
-    verify(loader).insertToDbFromCsv("buq.population_segments", populationSegmentResource);
+    InOrder order = inOrder(loader);
+    order.verify(loader).insertToDbFromCsv("buq.sources_of_funds", sourceOfFundResource);
+    order.verify(loader).insertToDbFromCsv("buq.population_segments", populationSegmentResource);
+    order.verify(loader)
+        .insertToDbFromCsv("buq.forecasting_settings", forecastingSettingResource);
+    order.verify(loader).insertToDbFromCsv("buq.supply_ratios", supplyRatioResource);
   }
 
 }

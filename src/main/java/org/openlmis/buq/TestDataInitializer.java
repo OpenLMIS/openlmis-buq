@@ -42,6 +42,12 @@ public class TestDataInitializer implements CommandLineRunner {
   @Value(value = DEMO_DATA_PATH + "buq.population_segments.csv")
   private Resource populationSegmentResource;
 
+  @Value(value = DEMO_DATA_PATH + "buq.forecasting_settings.csv")
+  private Resource forecastingSettingResource;
+
+  @Value(value = DEMO_DATA_PATH + "buq.supply_ratios.csv")
+  private Resource supplyRatioResource;
+
   private Resource2Db loader;
 
   @Autowired
@@ -62,6 +68,8 @@ public class TestDataInitializer implements CommandLineRunner {
 
     loader.insertToDbFromCsv("buq.sources_of_funds", sourceOfFundResource);
     loader.insertToDbFromCsv("buq.population_segments", populationSegmentResource);
+    loader.insertToDbFromCsv("buq.forecasting_settings", forecastingSettingResource);
+    loader.insertToDbFromCsv("buq.supply_ratios", supplyRatioResource);
 
     XLOGGER.exit();
   }
