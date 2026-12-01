@@ -5,7 +5,7 @@ and is automatically loaded into some environments for demo and testing purposes
 in production environments.
 
 Each .csv file contains demo data that corresponds to one database table. `TestDataInitializer`
-loads them in foreign-key order when the `demo-data` profile is active.
+loads them in foreign-key order when the `demo-data` profile is active and `test-run` is not.
 
 ## Files
 
@@ -24,8 +24,21 @@ loads them in foreign-key order when the `demo-data` profile is active.
   forecasts at facility N007 (`4774fc63-a0c8-4a29-a01d-5b6b48632175`) for EPI. 2026 is APPROVED:
   prepared, submitted and authorized by vnurse1, approved by divo1 at SN-CUAMBA-DIST. 2027 is a
   DRAFT prepared by vnurse1. They were produced by the forecast endpoints from the settings and
-  ratios above and exported, the 2026 one dated a year back. After a change to the settings, the
-  ratios or the calculation, regenerate them the same way so the line items stay what preparing
-  the forecast would give.
+  ratios above, not written by hand, so the line items are what preparing the forecast gives.
 
 The orderable, program, facility and user ids are those of the referencedata demo data.
+
+## Regenerating the forecasts
+
+After a change to the settings, the ratios or the calculation, regenerate the three forecast files
+on a stack running this service with demo data, so they keep matching what `prepare` computes:
+
+1. Start from a database without the forecast rows (delete them, or load without the three files).
+2. As vnurse1: `POST /api/forecasts/prepare` with N007, EPI, target year 2026 and
+   `catchmentPopulation` 25000, then `POST /api/forecasts/{id}/submit` (EPI skips authorization,
+   so this also authorizes). As divo1: `POST /api/forecasts/{id}/approve`.
+3. As vnurse1: `POST /api/forecasts/prepare` with N007, EPI, target year 2027 and
+   `catchmentPopulation` 25600.
+4. Export each table with `COPY (SELECT <the CSV's columns, in order> FROM buq.<table>) TO STDOUT
+   WITH CSV HEADER`, subtracting one year from the 2026 forecast's `createdDate`, `modifiedDate`
+   and its status changes' `occurredDate`, so it reads as approved before its target year.
