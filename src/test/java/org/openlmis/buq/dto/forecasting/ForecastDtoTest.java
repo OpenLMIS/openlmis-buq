@@ -168,6 +168,21 @@ public class ForecastDtoTest {
   }
 
   @Test
+  public void shouldOrderStatusChangesOfOneSaveByLifecycle() {
+    Forecast authorized = new ForecastDataBuilder().withStatus(ForecastStatus.AUTHORIZED).build();
+    UUID authorId = UUID.randomUUID();
+    // a submit that also authorizes saves both changes in one flush, with one timestamp
+    authorized.getStatusChanges().addAll(Arrays.asList(
+        statusChange(authorized, ForecastStatus.AUTHORIZED, authorId, 1),
+        statusChange(authorized, ForecastStatus.SUBMITTED, authorId, 1)));
+
+    ForecastDto dto = ForecastDto.newInstance(authorized, Collections.emptyMap());
+
+    assertThat(dto.getStatusChanges()).extracting(ForecastStatusChangeDto::getStatus)
+        .containsExactly(ForecastStatus.SUBMITTED, ForecastStatus.AUTHORIZED);
+  }
+
+  @Test
   public void shouldLeaveLineItemsHistoryAndProductsOutOfSummary() {
     forecast.addStatusChange(UUID.randomUUID());
 
