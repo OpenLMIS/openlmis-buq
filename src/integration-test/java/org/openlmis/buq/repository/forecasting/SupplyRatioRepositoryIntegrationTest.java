@@ -34,6 +34,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.repository.CrudRepository;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 @SuppressWarnings("PMD.TooManyMethods")
 public class SupplyRatioRepositoryIntegrationTest extends
@@ -43,6 +44,9 @@ public class SupplyRatioRepositoryIntegrationTest extends
 
   @Autowired
   private SupplyRatioRepository supplyRatioRepository;
+
+  @Autowired
+  private JdbcTemplate jdbcTemplate;
 
   @Override
   public CrudRepository<SupplyRatio, UUID> getRepository() {
@@ -204,4 +208,20 @@ public class SupplyRatioRepositoryIntegrationTest extends
     return sorted;
   }
 
+  @Test
+  public void shouldFindOnlyRatiosWithoutSnapshots() {
+    SupplyRatio audited = supplyRatioRepository.save(generateInstance());
+    supplyRatioRepository.flush();
+    UUID unaudited = UUID.randomUUID();
+    jdbcTemplate.update("INSERT INTO buq.supply_ratios (id, vaccineOrderableId, "
+            + "supplyOrderableId, type, ratio) VALUES (?, ?, ?, 'DOSE', 1.1100)",
+        unaudited, UUID.randomUUID(), UUID.randomUUID());
+
+    List<UUID> ids = supplyRatioRepository
+        .findAllWithoutSnapshots(PageRequest.of(0, Integer.MAX_VALUE))
+        .map(SupplyRatio::getId)
+        .getContent();
+
+    assertThat(ids).contains(unaudited).doesNotContain(audited.getId());
+  }
 }

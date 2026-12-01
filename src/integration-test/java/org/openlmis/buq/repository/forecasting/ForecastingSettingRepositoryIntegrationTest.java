@@ -18,6 +18,7 @@ package org.openlmis.buq.repository.forecasting;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 import org.junit.Before;
 import org.junit.Test;
@@ -32,6 +33,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.repository.CrudRepository;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 @SuppressWarnings("PMD.TooManyMethods")
 public class ForecastingSettingRepositoryIntegrationTest extends
@@ -44,6 +46,9 @@ public class ForecastingSettingRepositoryIntegrationTest extends
 
   @Autowired
   private PopulationSegmentRepository populationSegmentRepository;
+
+  @Autowired
+  private JdbcTemplate jdbcTemplate;
 
   private PopulationSegment segment;
 
@@ -220,4 +225,21 @@ public class ForecastingSettingRepositoryIntegrationTest extends
         .buildAsNew();
   }
 
+  @Test
+  public void shouldFindOnlySettingsWithoutSnapshots() {
+    ForecastingSetting audited = forecastingSettingRepository.save(generateInstance());
+    forecastingSettingRepository.flush();
+    UUID unaudited = UUID.randomUUID();
+    jdbcTemplate.update("INSERT INTO buq.forecasting_settings (id, programId, orderableId, "
+            + "populationSegmentId, dosesPerTarget, coveragePercentage, wastagePercentage) "
+            + "VALUES (?, ?, ?, ?, 1, 95.00, 5.00)",
+        unaudited, UUID.randomUUID(), UUID.randomUUID(), segment.getId());
+
+    List<UUID> ids = forecastingSettingRepository
+        .findAllWithoutSnapshots(PageRequest.of(0, Integer.MAX_VALUE))
+        .map(ForecastingSetting::getId)
+        .getContent();
+
+    assertThat(ids).contains(unaudited).doesNotContain(audited.getId());
+  }
 }

@@ -18,6 +18,7 @@ package org.openlmis.buq.repository.forecasting;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 import org.junit.Test;
 import org.openlmis.buq.builder.ForecastDataBuilder;
@@ -27,7 +28,9 @@ import org.openlmis.buq.domain.forecasting.PopulationSegment;
 import org.openlmis.buq.repository.BaseCrudRepositoryIntegrationTest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.repository.CrudRepository;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 public class PopulationSegmentRepositoryIntegrationTest extends
     BaseCrudRepositoryIntegrationTest<PopulationSegment> {
@@ -37,6 +40,9 @@ public class PopulationSegmentRepositoryIntegrationTest extends
 
   @Autowired
   private ForecastRepository forecastRepository;
+
+  @Autowired
+  private JdbcTemplate jdbcTemplate;
 
   @Override
   public CrudRepository<PopulationSegment, UUID> getRepository() {
@@ -100,4 +106,19 @@ public class PopulationSegmentRepositoryIntegrationTest extends
         .isFalse();
   }
 
+  @Test
+  public void shouldFindOnlySegmentsWithoutSnapshots() {
+    PopulationSegment audited = populationSegmentRepository.save(generateInstance());
+    populationSegmentRepository.flush();
+    UUID unaudited = UUID.randomUUID();
+    jdbcTemplate.update("INSERT INTO buq.population_segments (id, code, name, "
+        + "populationPercentage) VALUES (?, 'RAW', 'Raw segment', 1.00)", unaudited);
+
+    List<UUID> ids = populationSegmentRepository
+        .findAllWithoutSnapshots(PageRequest.of(0, Integer.MAX_VALUE))
+        .map(PopulationSegment::getId)
+        .getContent();
+
+    assertThat(ids).contains(unaudited).doesNotContain(audited.getId());
+  }
 }
