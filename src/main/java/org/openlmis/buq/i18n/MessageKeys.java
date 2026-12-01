@@ -35,6 +35,7 @@ public abstract class MessageKeys {
   private static final String IN_USE = "inUse";
   private static final String SUPPLY_RATIO = "supplyRatio";
   private static final String FORECASTING_SETTING = "forecastingSetting";
+  private static final String FORECAST = "forecast";
   private static final String COMMODITY_TYPE = "commodityType";
 
   private static final String REJECTION = "rejection";
@@ -119,6 +120,10 @@ public abstract class MessageKeys {
       ERROR_PREFIX, FORECASTING_SETTING, COMMODITY_TYPE, "missing");
   public static final String ERROR_FORECASTING_SETTING_COMMODITY_TYPE_TAKEN = join(
       ERROR_PREFIX, FORECASTING_SETTING, COMMODITY_TYPE, "taken");
+  public static final String ERROR_FORECAST_AMOUNT_TOO_LARGE = join(ERROR_PREFIX, FORECAST,
+      "amount", "tooLarge");
+  public static final String ERROR_FORECAST_NET_CONTENT_INVALID = join(ERROR_PREFIX, FORECAST,
+      "netContent", INVALID);
   public static final String ERROR_REJECTION_NOT_FOUND = join(ERROR_PREFIX, REJECTION, NOT_FOUND);
   public static final String ERROR_USER_NOT_FOUND = join(ERROR_PREFIX, AUTHENTICATION, USER,
       "canNotBeFound");
