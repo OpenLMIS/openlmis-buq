@@ -197,9 +197,16 @@ public class ForecastService {
     if (null == catchment || catchment < 0) {
       throw new ValidationMessageException(
           new Message(MessageKeys.ERROR_FORECAST_CATCHMENT_POPULATION_INVALID,
-              String.valueOf(value)));
+              asGiven(value)));
     }
     return catchment;
+  }
+
+  // JSON decimals arrive as Double, whose toString switches to an exponent from 10^7.
+  private String asGiven(Object value) {
+    return value instanceof Double || value instanceof Float
+        ? BigDecimal.valueOf(((Number) value).doubleValue()).toPlainString()
+        : String.valueOf(value);
   }
 
   // Extra data is free-form JSON, so the value may be a number or a string.
