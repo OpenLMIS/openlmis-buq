@@ -16,8 +16,32 @@
 package org.openlmis.buq.repository.forecasting;
 
 import java.util.UUID;
+import org.javers.spring.annotation.JaversSpringDataAuditable;
 import org.openlmis.buq.domain.forecasting.ForecastingSetting;
-import org.springframework.data.jpa.repository.JpaRepository;
+import org.openlmis.buq.repository.BaseAuditableRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.Query;
 
-public interface ForecastingSettingRepository extends JpaRepository<ForecastingSetting, UUID> {
+@JaversSpringDataAuditable
+public interface ForecastingSettingRepository extends
+    BaseAuditableRepository<ForecastingSetting, UUID> {
+
+  @Query(value = "SELECT\n"
+      + "    fs.*\n"
+      + "FROM\n"
+      + "    buq.forecasting_settings fs\n"
+      + "WHERE\n"
+      + "    id NOT IN (\n"
+      + "        SELECT\n"
+      + "            id\n"
+      + "        FROM\n"
+      + "            buq.forecasting_settings fs\n"
+      + "            INNER JOIN buq.jv_global_id g "
+      + "ON CAST(fs.id AS varchar) = SUBSTRING(g.local_id, 2, 36)\n"
+      + "            INNER JOIN buq.jv_snapshot s  ON g.global_id_pk = s.global_id_fk\n"
+      + "    )\n",
+      nativeQuery = true)
+  Page<ForecastingSetting> findAllWithoutSnapshots(Pageable pageable);
+
 }

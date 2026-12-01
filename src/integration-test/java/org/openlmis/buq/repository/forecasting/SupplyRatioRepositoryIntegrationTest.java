@@ -18,6 +18,7 @@ package org.openlmis.buq.repository.forecasting;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 import org.junit.Test;
 import org.openlmis.buq.builder.SupplyRatioDataBuilder;
@@ -26,13 +27,18 @@ import org.openlmis.buq.domain.forecasting.SupplyRatioType;
 import org.openlmis.buq.repository.BaseCrudRepositoryIntegrationTest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.repository.CrudRepository;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 public class SupplyRatioRepositoryIntegrationTest extends
     BaseCrudRepositoryIntegrationTest<SupplyRatio> {
 
   @Autowired
   private SupplyRatioRepository supplyRatioRepository;
+
+  @Autowired
+  private JdbcTemplate jdbcTemplate;
 
   @Override
   public CrudRepository<SupplyRatio, UUID> getRepository() {
@@ -86,4 +92,20 @@ public class SupplyRatioRepositoryIntegrationTest extends
     assertThat(found.getType()).isEqualTo(SupplyRatioType.BOX);
   }
 
+  @Test
+  public void shouldFindOnlyRatiosWithoutSnapshots() {
+    SupplyRatio audited = supplyRatioRepository.save(generateInstance());
+    supplyRatioRepository.flush();
+    UUID unaudited = UUID.randomUUID();
+    jdbcTemplate.update("INSERT INTO buq.supply_ratios (id, vaccineOrderableId, "
+            + "supplyOrderableId, type, ratio) VALUES (?, ?, ?, 'DOSE', 1.1100)",
+        unaudited, UUID.randomUUID(), UUID.randomUUID());
+
+    List<UUID> ids = supplyRatioRepository
+        .findAllWithoutSnapshots(PageRequest.of(0, Integer.MAX_VALUE))
+        .map(SupplyRatio::getId)
+        .getContent();
+
+    assertThat(ids).contains(unaudited).doesNotContain(audited.getId());
+  }
 }

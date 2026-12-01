@@ -26,9 +26,11 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
+import org.javers.core.metamodel.annotation.TypeName;
 import org.openlmis.buq.domain.BaseEntity;
 
 @Entity
+@TypeName("PopulationSegment")
 @Table(name = "population_segments")
 @Getter
 @Setter

@@ -27,9 +27,11 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
+import org.javers.core.metamodel.annotation.TypeName;
 import org.openlmis.buq.domain.BaseTimestampedEntity;
 
 @Entity
+@TypeName("SupplyRatio")
 @Table(name = "supply_ratios")
 @Getter
 @Setter

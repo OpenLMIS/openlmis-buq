@@ -16,8 +16,32 @@
 package org.openlmis.buq.repository.forecasting;
 
 import java.util.UUID;
+import org.javers.spring.annotation.JaversSpringDataAuditable;
 import org.openlmis.buq.domain.forecasting.SupplyRatio;
-import org.springframework.data.jpa.repository.JpaRepository;
+import org.openlmis.buq.repository.BaseAuditableRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.Query;
 
-public interface SupplyRatioRepository extends JpaRepository<SupplyRatio, UUID> {
+@JaversSpringDataAuditable
+public interface SupplyRatioRepository extends
+    BaseAuditableRepository<SupplyRatio, UUID> {
+
+  @Query(value = "SELECT\n"
+      + "    sr.*\n"
+      + "FROM\n"
+      + "    buq.supply_ratios sr\n"
+      + "WHERE\n"
+      + "    id NOT IN (\n"
+      + "        SELECT\n"
+      + "            id\n"
+      + "        FROM\n"
+      + "            buq.supply_ratios sr\n"
+      + "            INNER JOIN buq.jv_global_id g "
+      + "ON CAST(sr.id AS varchar) = SUBSTRING(g.local_id, 2, 36)\n"
+      + "            INNER JOIN buq.jv_snapshot s  ON g.global_id_pk = s.global_id_fk\n"
+      + "    )\n",
+      nativeQuery = true)
+  Page<SupplyRatio> findAllWithoutSnapshots(Pageable pageable);
+
 }
