@@ -193,7 +193,8 @@ public class ForecastService {
     Integer catchment = parseWholeNumber(value);
     if (null == catchment || catchment < 0) {
       throw new ValidationMessageException(
-          new Message(MessageKeys.ERROR_FORECAST_CATCHMENT_POPULATION_INVALID, value));
+          new Message(MessageKeys.ERROR_FORECAST_CATCHMENT_POPULATION_INVALID,
+              String.valueOf(value)));
     }
     return catchment;
   }
