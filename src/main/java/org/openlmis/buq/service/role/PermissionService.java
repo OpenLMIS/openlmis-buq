@@ -17,6 +17,7 @@ package org.openlmis.buq.service.role;
 
 import static org.apache.commons.lang3.StringUtils.startsWith;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -141,13 +142,30 @@ public class PermissionService {
    * @param bottomUpQuantification the bottom-up quantification to view.
    */
   public void canViewBottomUpQuantification(BottomUpQuantification bottomUpQuantification) {
-    boolean canView = hasAnyRight(BUQ_SUPERVISION_RIGHTS,
-            bottomUpQuantification.getProgramId(), bottomUpQuantification.getFacilityId())
-        || hasAnyRight(Collections.singletonList(MANAGE_BUQ), null, null);
+    canView(BUQ_SUPERVISION_RIGHTS, MANAGE_BUQ, bottomUpQuantification.getProgramId(),
+        bottomUpQuantification.getFacilityId());
+  }
+
+  /**
+   * Checks if the user can view a record of the given program and facility: any of the given
+   * supervision rights for that program and facility, or the given manage right, which is a
+   * general admin right without a program or facility.
+   *
+   * @param supervisionRights names of the rights scoped to a program and facility.
+   * @param manageRight       name of the general admin right that sees every record.
+   * @param program           the unique identifier of the program.
+   * @param facility          the unique identifier of the facility.
+   */
+  public void canView(List<String> supervisionRights, String manageRight, UUID program,
+      UUID facility) {
+    boolean canView = hasAnyRight(supervisionRights, program, facility)
+        || hasAnyRight(Collections.singletonList(manageRight), null, null);
 
     if (!canView) {
+      List<String> rightNames = new ArrayList<>(supervisionRights);
+      rightNames.add(manageRight);
       throw new PermissionMessageException(
-              new Message(MessageKeys.ERROR_NO_SINGLE_FOLLOWING_PERMISSION, ALL_BUQ_RIGHTS));
+              new Message(MessageKeys.ERROR_NO_SINGLE_FOLLOWING_PERMISSION, rightNames));
     }
   }
 
@@ -273,17 +291,31 @@ public class PermissionService {
    * @return pairs of program id (left) and facility id (right), or empty for no restriction.
    */
   public Optional<Set<Pair<UUID, UUID>>> getViewableProgramFacilityPairs() {
+    return getViewableProgramFacilityPairs(BUQ_SUPERVISION_RIGHTS, MANAGE_BUQ);
+  }
+
+  /**
+   * Returns the (program, facility) pairs of the current user's given supervision rights. Empty
+   * when viewing is not restricted: for a service token, and for a user holding the given
+   * manage right, a general admin right without a program or facility.
+   *
+   * @param supervisionRights names of the rights scoped to a program and facility.
+   * @param manageRight       name of the general admin right that sees every record.
+   * @return pairs of program id (left) and facility id (right), or empty for no restriction.
+   */
+  public Optional<Set<Pair<UUID, UUID>>> getViewableProgramFacilityPairs(
+      List<String> supervisionRights, String manageRight) {
     if (currentAuthentication().isClientOnly()) {
       return Optional.empty();
     }
 
     List<String> permissionStrings = getCurrentUserPermissionStrings();
-    if (permissionStrings.contains(MANAGE_BUQ)) {
+    if (permissionStrings.contains(manageRight)) {
       return Optional.empty();
     }
 
     return Optional.of(toFacilityProgramPermissions(permissionStrings)
-        .filter(parts -> BUQ_SUPERVISION_RIGHTS.contains(parts[0]))
+        .filter(parts -> supervisionRights.contains(parts[0]))
         .map(parts -> (Pair<UUID, UUID>) new ImmutablePair<>(
             UUID.fromString(parts[2]), UUID.fromString(parts[1])))
         .collect(Collectors.toSet()));
