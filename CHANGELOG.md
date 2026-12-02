@@ -1,6 +1,9 @@
 1.2.2-SNAPSHOT (WIP)
 ==================
 
+New functionality:
+* [OLMIS-8467](https://openlmis.atlassian.net/browse/OLMIS-8467): Added the schema for population-based vaccine forecasting: population segments, forecasting settings per program and product (doses per target, coverage, wastage, buffer months), supply ratios, and forecasts with their line items, status changes and rejections, each in its own table. Demo data adds three population segments. No endpoints yet.
+
 Improvements:
 * [OLMIS-8464](https://openlmis.atlassian.net/browse/OLMIS-8464): BUQ right checks now apply to the program and facility a request acts on. Before, a user holding a BUQ right for any program or facility passed the check everywhere.
   * Prepare, view, save, submit, authorize, delete, download and the most recent rejection check the right for the bottom-up quantification's stored program and facility, never the ids in the request body.
