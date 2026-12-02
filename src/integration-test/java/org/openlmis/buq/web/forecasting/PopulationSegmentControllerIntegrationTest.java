@@ -23,6 +23,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
@@ -65,7 +66,7 @@ public class PopulationSegmentControllerIntegrationTest extends BaseWebIntegrati
 
   @Before
   public void setUp() {
-    given(populationSegmentRepository.saveAndFlush(any(PopulationSegment.class)))
+    given(populationSegmentRepository.save(any(PopulationSegment.class)))
         .willAnswer(new SaveAnswer<>());
   }
 
@@ -153,6 +154,7 @@ public class PopulationSegmentControllerIntegrationTest extends BaseWebIntegrati
         .body(ID, is(notNullValue()))
         .body(CODE, is(segmentDto.getCode()));
 
+    verify(populationSegmentRepository).flush();
     assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
   }
 
@@ -166,16 +168,16 @@ public class PopulationSegmentControllerIntegrationTest extends BaseWebIntegrati
         .body(MESSAGE_KEY, is(MessageKeys.ERROR_VALIDATION_FIELD_INVALID))
         .body(MESSAGE, containsString(CODE));
 
-    verify(populationSegmentRepository, never()).saveAndFlush(any(PopulationSegment.class));
+    verify(populationSegmentRepository, never()).save(any(PopulationSegment.class));
     assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
   }
 
   @Test
   public void shouldReturnBadRequestWhenCodeIsDuplicated() {
     mockUserHasRight(ForecastingRights.MANAGE);
-    given(populationSegmentRepository.saveAndFlush(any(PopulationSegment.class)))
-        .willThrow(new DataIntegrityViolationException(null, new ConstraintViolationException(
-            null, null, "population_segments_code_unique")));
+    willThrow(new DataIntegrityViolationException(null, new ConstraintViolationException(
+        null, null, "population_segments_code_unique")))
+        .given(populationSegmentRepository).flush();
 
     post(segmentDto)
         .statusCode(HttpStatus.SC_BAD_REQUEST)
@@ -191,7 +193,7 @@ public class PopulationSegmentControllerIntegrationTest extends BaseWebIntegrati
     post(segmentDto)
         .statusCode(HttpStatus.SC_FORBIDDEN);
 
-    verify(populationSegmentRepository, never()).saveAndFlush(any(PopulationSegment.class));
+    verify(populationSegmentRepository, never()).save(any(PopulationSegment.class));
     assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
   }
 
@@ -269,6 +271,7 @@ public class PopulationSegmentControllerIntegrationTest extends BaseWebIntegrati
         .body(ID, is(segment.getId().toString()))
         .body("name", is("Pregnant women"));
 
+    verify(populationSegmentRepository).flush();
     assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
   }
 
@@ -281,7 +284,7 @@ public class PopulationSegmentControllerIntegrationTest extends BaseWebIntegrati
         .statusCode(HttpStatus.SC_NOT_FOUND)
         .body(MESSAGE_KEY, is(MessageKeys.ERROR_POPULATION_SEGMENT_NOT_FOUND));
 
-    verify(populationSegmentRepository, never()).saveAndFlush(any(PopulationSegment.class));
+    verify(populationSegmentRepository, never()).save(any(PopulationSegment.class));
     assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
   }
 
@@ -303,7 +306,7 @@ public class PopulationSegmentControllerIntegrationTest extends BaseWebIntegrati
     put(segment.getId(), segmentDto)
         .statusCode(HttpStatus.SC_FORBIDDEN);
 
-    verify(populationSegmentRepository, never()).saveAndFlush(any(PopulationSegment.class));
+    verify(populationSegmentRepository, never()).save(any(PopulationSegment.class));
     assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
   }
 
@@ -324,19 +327,19 @@ public class PopulationSegmentControllerIntegrationTest extends BaseWebIntegrati
   @Test
   public void shouldDeleteUnusedSegment() {
     mockUserHasRight(ForecastingRights.MANAGE);
-    given(populationSegmentRepository.existsById(segment.getId())).willReturn(true);
+    given(populationSegmentRepository.findById(segment.getId())).willReturn(Optional.of(segment));
 
     delete(segment.getId())
         .statusCode(HttpStatus.SC_NO_CONTENT);
 
-    verify(populationSegmentRepository).deleteById(segment.getId());
+    verify(populationSegmentRepository).delete(segment);
     assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
   }
 
   @Test
   public void shouldReturnNotFoundWhenDeletingMissingSegment() {
     mockUserHasRight(ForecastingRights.MANAGE);
-    given(populationSegmentRepository.existsById(segment.getId())).willReturn(false);
+    given(populationSegmentRepository.findById(segment.getId())).willReturn(Optional.empty());
 
     delete(segment.getId())
         .statusCode(HttpStatus.SC_NOT_FOUND)
@@ -348,7 +351,7 @@ public class PopulationSegmentControllerIntegrationTest extends BaseWebIntegrati
   @Test
   public void shouldReturnBadRequestWhenDeletingSegmentUsedBySetting() {
     mockUserHasRight(ForecastingRights.MANAGE);
-    given(populationSegmentRepository.existsById(segment.getId())).willReturn(true);
+    given(populationSegmentRepository.findById(segment.getId())).willReturn(Optional.of(segment));
     given(forecastingSettingRepository.existsByPopulationSegmentId(segment.getId()))
         .willReturn(true);
 
@@ -356,14 +359,14 @@ public class PopulationSegmentControllerIntegrationTest extends BaseWebIntegrati
         .statusCode(HttpStatus.SC_BAD_REQUEST)
         .body(MESSAGE_KEY, is(MessageKeys.ERROR_POPULATION_SEGMENT_IN_USE));
 
-    verify(populationSegmentRepository, never()).deleteById(any(UUID.class));
+    verify(populationSegmentRepository, never()).delete(any(PopulationSegment.class));
     assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
   }
 
   @Test
   public void shouldReturnBadRequestWhenDeletingSegmentUsedOnlyByForecastLineItem() {
     mockUserHasRight(ForecastingRights.MANAGE);
-    given(populationSegmentRepository.existsById(segment.getId())).willReturn(true);
+    given(populationSegmentRepository.findById(segment.getId())).willReturn(Optional.of(segment));
     given(populationSegmentRepository.isReferencedByForecastLineItem(segment.getId()))
         .willReturn(true);
 
@@ -371,7 +374,7 @@ public class PopulationSegmentControllerIntegrationTest extends BaseWebIntegrati
         .statusCode(HttpStatus.SC_BAD_REQUEST)
         .body(MESSAGE_KEY, is(MessageKeys.ERROR_POPULATION_SEGMENT_IN_USE));
 
-    verify(populationSegmentRepository, never()).deleteById(any(UUID.class));
+    verify(populationSegmentRepository, never()).delete(any(PopulationSegment.class));
     assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
   }
 
@@ -382,7 +385,7 @@ public class PopulationSegmentControllerIntegrationTest extends BaseWebIntegrati
     delete(segment.getId())
         .statusCode(HttpStatus.SC_FORBIDDEN);
 
-    verify(populationSegmentRepository, never()).deleteById(any(UUID.class));
+    verify(populationSegmentRepository, never()).delete(any(PopulationSegment.class));
     assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
   }
 

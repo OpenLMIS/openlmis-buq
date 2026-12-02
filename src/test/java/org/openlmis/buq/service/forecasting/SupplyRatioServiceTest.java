@@ -78,6 +78,7 @@ public class SupplyRatioServiceTest {
 
     assertThat(created.getId()).isNull();
     assertThat(created.getSupplyOrderableId()).isEqualTo(syringe.getId());
+    verify(supplyRatioRepository).flush();
   }
 
   @Test
@@ -97,7 +98,7 @@ public class SupplyRatioServiceTest {
     assertThatThrownBy(() -> supplyRatioService.create(dto))
         .isInstanceOf(ValidationMessageException.class)
         .hasMessageContaining(MessageKeys.ERROR_SUPPLY_RATIO_ORDERABLE_NOT_FOUND);
-    verify(supplyRatioRepository, never()).saveAndFlush(any(SupplyRatio.class));
+    verify(supplyRatioRepository, never()).save(any(SupplyRatio.class));
   }
 
   @Test
@@ -107,7 +108,7 @@ public class SupplyRatioServiceTest {
     assertThatThrownBy(() -> supplyRatioService.create(dto))
         .isInstanceOf(ValidationMessageException.class)
         .hasMessageContaining(MessageKeys.ERROR_SUPPLY_RATIO_COMMODITY_TYPE_MISSING);
-    verify(supplyRatioRepository, never()).saveAndFlush(any(SupplyRatio.class));
+    verify(supplyRatioRepository, never()).save(any(SupplyRatio.class));
   }
 
   @Test
@@ -124,6 +125,7 @@ public class SupplyRatioServiceTest {
     assertThat(updated.getId()).isEqualTo(existing.getId());
     assertThat(updated.getSupplyOrderableId()).isEqualTo(syringe.getId());
     assertThat(updated.getRatio()).isEqualByComparingTo("2.5");
+    verify(supplyRatioRepository).flush();
   }
 
   @Test
@@ -135,7 +137,7 @@ public class SupplyRatioServiceTest {
     assertThatThrownBy(() -> supplyRatioService.update(existing.getId(), dto))
         .isInstanceOf(ValidationMessageException.class)
         .hasMessageContaining(MessageKeys.ERROR_SUPPLY_RATIO_COMMODITY_TYPE_MISSING);
-    verify(supplyRatioRepository, never()).saveAndFlush(any(SupplyRatio.class));
+    verify(supplyRatioRepository, never()).save(any(SupplyRatio.class));
   }
 
   @Test
@@ -147,7 +149,7 @@ public class SupplyRatioServiceTest {
     assertThatThrownBy(() -> supplyRatioService.update(existing.getId(), dto))
         .isInstanceOf(ValidationMessageException.class)
         .hasMessageContaining(MessageKeys.ERROR_SUPPLY_RATIO_SAME_ORDERABLE);
-    verify(supplyRatioRepository, never()).saveAndFlush(any(SupplyRatio.class));
+    verify(supplyRatioRepository, never()).save(any(SupplyRatio.class));
   }
 
   @Test
@@ -159,7 +161,7 @@ public class SupplyRatioServiceTest {
     assertThatThrownBy(() -> supplyRatioService.update(existing.getId(), dto))
         .isInstanceOf(ValidationMessageException.class)
         .hasMessageContaining(MessageKeys.ERROR_SUPPLY_RATIO_ORDERABLE_NOT_FOUND);
-    verify(supplyRatioRepository, never()).saveAndFlush(any(SupplyRatio.class));
+    verify(supplyRatioRepository, never()).save(any(SupplyRatio.class));
   }
 
   @Test
@@ -177,7 +179,7 @@ public class SupplyRatioServiceTest {
   }
 
   private void givenSaveReturnsArgument() {
-    when(supplyRatioRepository.saveAndFlush(any(SupplyRatio.class)))
+    when(supplyRatioRepository.save(any(SupplyRatio.class)))
         .thenAnswer(invocation -> invocation.getArgument(0));
   }
 

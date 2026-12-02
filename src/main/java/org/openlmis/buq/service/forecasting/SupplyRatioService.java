@@ -54,7 +54,7 @@ public class SupplyRatioService {
     SupplyRatio supplyRatio = SupplyRatio.newInstance(dto);
     supplyRatio.setId(null);
 
-    return supplyRatioRepository.saveAndFlush(supplyRatio);
+    return saveAndAudit(supplyRatio);
   }
 
   /**
@@ -67,7 +67,7 @@ public class SupplyRatioService {
 
     supplyRatio.updateFrom(dto);
 
-    return supplyRatioRepository.saveAndFlush(supplyRatio);
+    return saveAndAudit(supplyRatio);
   }
 
   private void validate(SupplyRatioDto dto) {
@@ -84,6 +84,13 @@ public class SupplyRatioService {
       throw new ValidationMessageException(new Message(
           MessageKeys.ERROR_SUPPLY_RATIO_COMMODITY_TYPE_MISSING, supply.getProductCode()));
     }
+  }
+
+  // JaVers audits save(), not saveAndFlush(); the flush still surfaces constraint violations here.
+  private SupplyRatio saveAndAudit(SupplyRatio supplyRatio) {
+    SupplyRatio saved = supplyRatioRepository.save(supplyRatio);
+    supplyRatioRepository.flush();
+    return saved;
   }
 
 }

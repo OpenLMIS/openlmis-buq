@@ -62,7 +62,7 @@ public class ForecastingSettingService {
     ForecastingSetting setting = ForecastingSetting.newInstance(dto, segment);
     setting.setId(null);
 
-    return forecastingSettingRepository.saveAndFlush(setting);
+    return saveAndAudit(setting);
   }
 
   /**
@@ -75,7 +75,7 @@ public class ForecastingSettingService {
 
     setting.updateFrom(dto, segment);
 
-    return forecastingSettingRepository.saveAndFlush(setting);
+    return saveAndAudit(setting);
   }
 
   private PopulationSegment validate(ForecastingSettingDto dto, UUID settingId) {
@@ -129,6 +129,13 @@ public class ForecastingSettingService {
         .stream()
         .filter(other -> commodityType.equals(other.getCommodityType()))
         .findFirst();
+  }
+
+  // JaVers audits save(), not saveAndFlush(); the flush still surfaces constraint violations here.
+  private ForecastingSetting saveAndAudit(ForecastingSetting setting) {
+    ForecastingSetting saved = forecastingSettingRepository.save(setting);
+    forecastingSettingRepository.flush();
+    return saved;
   }
 
 }

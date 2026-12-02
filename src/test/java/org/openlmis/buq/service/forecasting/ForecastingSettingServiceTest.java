@@ -97,6 +97,7 @@ public class ForecastingSettingServiceTest {
     assertThat(created.getId()).isNull();
     assertThat(created.getOrderableId()).isEqualTo(orderable.getId());
     assertThat(created.getPopulationSegment()).isSameAs(segment);
+    verify(forecastingSettingRepository).flush();
     verify(orderableReferenceDataService, never()).findAll(any(RequestParameters.class));
   }
 
@@ -111,7 +112,7 @@ public class ForecastingSettingServiceTest {
     assertThatThrownBy(() -> forecastingSettingService.create(dto))
         .isInstanceOf(ValidationMessageException.class)
         .hasMessageContaining(MessageKeys.ERROR_FORECASTING_SETTING_COMMODITY_TYPE_MISSING);
-    verify(forecastingSettingRepository, never()).saveAndFlush(any(ForecastingSetting.class));
+    verify(forecastingSettingRepository, never()).save(any(ForecastingSetting.class));
   }
 
   @Test
@@ -125,7 +126,7 @@ public class ForecastingSettingServiceTest {
     assertThatThrownBy(() -> forecastingSettingService.create(dto))
         .isInstanceOf(ValidationMessageException.class)
         .hasMessageContaining(MessageKeys.ERROR_FORECASTING_SETTING_COMMODITY_TYPE_TAKEN);
-    verify(forecastingSettingRepository, never()).saveAndFlush(any(ForecastingSetting.class));
+    verify(forecastingSettingRepository, never()).save(any(ForecastingSetting.class));
   }
 
   @Test
@@ -141,7 +142,7 @@ public class ForecastingSettingServiceTest {
 
     forecastingSettingService.create(dto);
 
-    verify(forecastingSettingRepository).saveAndFlush(any(ForecastingSetting.class));
+    verify(forecastingSettingRepository).save(any(ForecastingSetting.class));
   }
 
   @Test
@@ -173,6 +174,7 @@ public class ForecastingSettingServiceTest {
     ForecastingSetting updated = forecastingSettingService.update(existing.getId(), dto);
 
     assertThat(updated.getId()).isEqualTo(existing.getId());
+    verify(forecastingSettingRepository).flush();
     assertThat(updated.getOrderableId()).isEqualTo(orderable.getId());
     verify(orderableReferenceDataService, never()).findAll(any(RequestParameters.class));
   }
@@ -254,7 +256,7 @@ public class ForecastingSettingServiceTest {
   }
 
   private void givenSaveReturnsArgument() {
-    when(forecastingSettingRepository.saveAndFlush(any(ForecastingSetting.class)))
+    when(forecastingSettingRepository.save(any(ForecastingSetting.class)))
         .thenAnswer(invocation -> invocation.getArgument(0));
   }
 

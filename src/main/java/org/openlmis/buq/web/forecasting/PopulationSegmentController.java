@@ -84,7 +84,7 @@ public class PopulationSegmentController extends BaseController {
     PopulationSegment segment = PopulationSegment.newInstance(segmentDto);
     segment.setId(null);
 
-    return PopulationSegmentDto.newInstance(populationSegmentRepository.saveAndFlush(segment));
+    return PopulationSegmentDto.newInstance(saveAndAudit(segment));
   }
 
   /**
@@ -104,7 +104,7 @@ public class PopulationSegmentController extends BaseController {
     PopulationSegment segment = findPopulationSegment(id);
     segment.updateFrom(segmentDto);
 
-    return PopulationSegmentDto.newInstance(populationSegmentRepository.saveAndFlush(segment));
+    return PopulationSegmentDto.newInstance(saveAndAudit(segment));
   }
 
   /**
@@ -116,16 +116,14 @@ public class PopulationSegmentController extends BaseController {
   public void deletePopulationSegment(@PathVariable("id") UUID id) {
     permissionService.hasPermission(ForecastingRights.MANAGE);
 
-    if (!populationSegmentRepository.existsById(id)) {
-      throw new NotFoundException(MessageKeys.ERROR_POPULATION_SEGMENT_NOT_FOUND);
-    }
+    PopulationSegment segment = findPopulationSegment(id);
 
     if (forecastingSettingRepository.existsByPopulationSegmentId(id)
         || populationSegmentRepository.isReferencedByForecastLineItem(id)) {
       throw new ValidationMessageException(MessageKeys.ERROR_POPULATION_SEGMENT_IN_USE);
     }
 
-    populationSegmentRepository.deleteById(id);
+    populationSegmentRepository.delete(segment);
     populationSegmentRepository.flush();
   }
 
@@ -169,6 +167,13 @@ public class PopulationSegmentController extends BaseController {
   private PopulationSegment findPopulationSegment(UUID id) {
     return populationSegmentRepository.findById(id)
         .orElseThrow(() -> new NotFoundException(MessageKeys.ERROR_POPULATION_SEGMENT_NOT_FOUND));
+  }
+
+  // JaVers audits save(), not saveAndFlush(); the flush still surfaces constraint violations here.
+  private PopulationSegment saveAndAudit(PopulationSegment segment) {
+    PopulationSegment saved = populationSegmentRepository.save(segment);
+    populationSegmentRepository.flush();
+    return saved;
   }
 
 }

@@ -369,19 +369,19 @@ public class SupplyRatioControllerIntegrationTest extends BaseWebIntegrationTest
   @Test
   public void shouldDeleteRatio() {
     mockUserHasRight(ForecastingRights.MANAGE);
-    given(supplyRatioRepository.existsById(ratio.getId())).willReturn(true);
+    given(supplyRatioRepository.findById(ratio.getId())).willReturn(Optional.of(ratio));
 
     delete(ratio.getId())
         .statusCode(HttpStatus.SC_NO_CONTENT);
 
-    verify(supplyRatioRepository).deleteById(ratio.getId());
+    verify(supplyRatioRepository).delete(ratio);
     assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
   }
 
   @Test
   public void shouldReturnNotFoundWhenDeletingMissingRatio() {
     mockUserHasRight(ForecastingRights.MANAGE);
-    given(supplyRatioRepository.existsById(ratio.getId())).willReturn(false);
+    given(supplyRatioRepository.findById(ratio.getId())).willReturn(Optional.empty());
 
     delete(ratio.getId())
         .statusCode(HttpStatus.SC_NOT_FOUND)
@@ -397,7 +397,7 @@ public class SupplyRatioControllerIntegrationTest extends BaseWebIntegrationTest
     delete(ratio.getId())
         .statusCode(HttpStatus.SC_FORBIDDEN);
 
-    verify(supplyRatioRepository, never()).deleteById(any(UUID.class));
+    verify(supplyRatioRepository, never()).delete(any(SupplyRatio.class));
     assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
   }
 

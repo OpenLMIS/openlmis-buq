@@ -105,11 +105,7 @@ public class SupplyRatioController extends BaseController {
   public void deleteSupplyRatio(@PathVariable("id") UUID id) {
     permissionService.hasPermission(ForecastingRights.MANAGE);
 
-    if (!supplyRatioRepository.existsById(id)) {
-      throw new NotFoundException(MessageKeys.ERROR_SUPPLY_RATIO_NOT_FOUND);
-    }
-
-    supplyRatioRepository.deleteById(id);
+    supplyRatioRepository.delete(findSupplyRatio(id));
   }
 
   /**
@@ -143,10 +139,12 @@ public class SupplyRatioController extends BaseController {
   public SupplyRatioDto getSupplyRatio(@PathVariable("id") UUID id) {
     permissionService.hasPermission(ForecastingRights.MANAGE);
 
-    SupplyRatio supplyRatio = supplyRatioRepository.findById(id)
-        .orElseThrow(() -> new NotFoundException(MessageKeys.ERROR_SUPPLY_RATIO_NOT_FOUND));
+    return SupplyRatioDto.newInstance(findSupplyRatio(id));
+  }
 
-    return SupplyRatioDto.newInstance(supplyRatio);
+  private SupplyRatio findSupplyRatio(UUID id) {
+    return supplyRatioRepository.findById(id)
+        .orElseThrow(() -> new NotFoundException(MessageKeys.ERROR_SUPPLY_RATIO_NOT_FOUND));
   }
 
 }

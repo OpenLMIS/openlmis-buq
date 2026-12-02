@@ -106,11 +106,7 @@ public class ForecastingSettingController extends BaseController {
   public void deleteForecastingSetting(@PathVariable("id") UUID id) {
     permissionService.hasPermission(ForecastingRights.MANAGE);
 
-    if (!forecastingSettingRepository.existsById(id)) {
-      throw new NotFoundException(MessageKeys.ERROR_FORECASTING_SETTING_NOT_FOUND);
-    }
-
-    forecastingSettingRepository.deleteById(id);
+    forecastingSettingRepository.delete(findForecastingSetting(id));
   }
 
   /**
@@ -144,10 +140,12 @@ public class ForecastingSettingController extends BaseController {
   public ForecastingSettingDto getForecastingSetting(@PathVariable("id") UUID id) {
     permissionService.hasPermission(ForecastingRights.MANAGE);
 
-    ForecastingSetting setting = forecastingSettingRepository.findById(id)
-        .orElseThrow(() -> new NotFoundException(MessageKeys.ERROR_FORECASTING_SETTING_NOT_FOUND));
+    return ForecastingSettingDto.newInstance(findForecastingSetting(id));
+  }
 
-    return ForecastingSettingDto.newInstance(setting);
+  private ForecastingSetting findForecastingSetting(UUID id) {
+    return forecastingSettingRepository.findById(id)
+        .orElseThrow(() -> new NotFoundException(MessageKeys.ERROR_FORECASTING_SETTING_NOT_FOUND));
   }
 
 }

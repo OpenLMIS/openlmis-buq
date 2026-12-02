@@ -311,19 +311,19 @@ public class ForecastingSettingControllerIntegrationTest extends BaseWebIntegrat
   @Test
   public void shouldDeleteSetting() {
     mockUserHasRight(ForecastingRights.MANAGE);
-    given(forecastingSettingRepository.existsById(setting.getId())).willReturn(true);
+    given(forecastingSettingRepository.findById(setting.getId())).willReturn(Optional.of(setting));
 
     delete(setting.getId())
         .statusCode(HttpStatus.SC_NO_CONTENT);
 
-    verify(forecastingSettingRepository).deleteById(setting.getId());
+    verify(forecastingSettingRepository).delete(setting);
     assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
   }
 
   @Test
   public void shouldReturnNotFoundWhenDeletingMissingSetting() {
     mockUserHasRight(ForecastingRights.MANAGE);
-    given(forecastingSettingRepository.existsById(setting.getId())).willReturn(false);
+    given(forecastingSettingRepository.findById(setting.getId())).willReturn(Optional.empty());
 
     delete(setting.getId())
         .statusCode(HttpStatus.SC_NOT_FOUND)
@@ -339,7 +339,7 @@ public class ForecastingSettingControllerIntegrationTest extends BaseWebIntegrat
     delete(setting.getId())
         .statusCode(HttpStatus.SC_FORBIDDEN);
 
-    verify(forecastingSettingRepository, never()).deleteById(any(UUID.class));
+    verify(forecastingSettingRepository, never()).delete(any(ForecastingSetting.class));
     assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
   }
 
