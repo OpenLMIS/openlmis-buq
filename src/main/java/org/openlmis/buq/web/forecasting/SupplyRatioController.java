@@ -35,6 +35,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -140,6 +141,32 @@ public class SupplyRatioController extends BaseController {
     permissionService.hasPermission(ForecastingRights.MANAGE);
 
     return SupplyRatioDto.newInstance(findSupplyRatio(id));
+  }
+
+  /**
+   * Retrieves the audit log of the specified supply ratio.
+   *
+   * @param author The author of the changes which should be returned.
+   *               If null or empty, changes are returned regardless of author.
+   * @param changedPropertyName The name of the property about which changes should be returned.
+   *               If null or empty, changes associated with any and all properties are returned.
+   * @param page A Pageable object that allows client to optionally add "page" (page number)
+   *             and "size" (page size) query parameters to the request.
+   */
+  @GetMapping("/{id}/auditLog")
+  @ResponseStatus(HttpStatus.OK)
+  @ResponseBody
+  public ResponseEntity<String> getSupplyRatioAuditLog(@PathVariable("id") UUID id,
+      @RequestParam(name = "author", required = false, defaultValue = "") String author,
+      @RequestParam(name = "changedPropertyName", required = false, defaultValue = "")
+          String changedPropertyName, Pageable page) {
+    permissionService.hasPermission(ForecastingRights.MANAGE);
+
+    if (!supplyRatioRepository.existsById(id)) {
+      throw new NotFoundException(MessageKeys.ERROR_SUPPLY_RATIO_NOT_FOUND);
+    }
+
+    return getAuditLogResponse(SupplyRatio.class, id, author, changedPropertyName, page);
   }
 
   private SupplyRatio findSupplyRatio(UUID id) {

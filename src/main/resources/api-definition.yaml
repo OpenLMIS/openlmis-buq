@@ -1511,6 +1511,52 @@ resourceTypes:
             body:
               application/json:
                 schema: localizedErrorResponse
+      /auditLog:
+        description: The audit log of a population segment.
+        get:
+          is: [ secured, paginated ]
+          description: Returns all or part of the population segment's audit log.
+          # Although /auditLog endpoints support "page" and "size" query parameters for pagination,
+          # they don't return the response body and set of pagination-related values expected to be
+          # returned for core domain resources.
+          queryParameters:
+            author:
+              displayName: author
+              description: Name of the author of changes which should be returned. By default, all changes are returned regardless of author.
+              type: string
+              required: false
+              repeat: false
+            changedPropertyName:
+              displayName: changedPropertyName
+              description: The name of the property about which changes should be returned. If null or empty, changes associated with any and all properties are returned.
+              type: string
+              required: false
+              repeat: false
+          responses:
+            200:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+                  schema: auditLogEntryArray
+            401:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+            403:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+                  schema: localizedErrorResponse
+            404:
+              description: The specified population segment does not exist.
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+                  schema: localizedErrorResponse
   /supplyRatios:
     displayName: supplyRatios
     get:
@@ -1665,6 +1711,52 @@ resourceTypes:
             body:
               application/json:
                 schema: localizedErrorResponse
+      /auditLog:
+        description: The audit log of a supply ratio.
+        get:
+          is: [ secured, paginated ]
+          description: Returns all or part of the supply ratio's audit log.
+          # Although /auditLog endpoints support "page" and "size" query parameters for pagination,
+          # they don't return the response body and set of pagination-related values expected to be
+          # returned for core domain resources.
+          queryParameters:
+            author:
+              displayName: author
+              description: Name of the author of changes which should be returned. By default, all changes are returned regardless of author.
+              type: string
+              required: false
+              repeat: false
+            changedPropertyName:
+              displayName: changedPropertyName
+              description: The name of the property about which changes should be returned. If null or empty, changes associated with any and all properties are returned.
+              type: string
+              required: false
+              repeat: false
+          responses:
+            200:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+                  schema: auditLogEntryArray
+            401:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+            403:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+                  schema: localizedErrorResponse
+            404:
+              description: The specified supply ratio does not exist.
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+                  schema: localizedErrorResponse
   /forecastingSettings:
     displayName: forecastingSettings
     get:
@@ -1819,3 +1911,49 @@ resourceTypes:
             body:
               application/json:
                 schema: localizedErrorResponse
+      /auditLog:
+        description: The audit log of a forecasting setting.
+        get:
+          is: [ secured, paginated ]
+          description: Returns all or part of the forecasting setting's audit log.
+          # Although /auditLog endpoints support "page" and "size" query parameters for pagination,
+          # they don't return the response body and set of pagination-related values expected to be
+          # returned for core domain resources.
+          queryParameters:
+            author:
+              displayName: author
+              description: Name of the author of changes which should be returned. By default, all changes are returned regardless of author.
+              type: string
+              required: false
+              repeat: false
+            changedPropertyName:
+              displayName: changedPropertyName
+              description: The name of the property about which changes should be returned. If null or empty, changes associated with any and all properties are returned.
+              type: string
+              required: false
+              repeat: false
+          responses:
+            200:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+                  schema: auditLogEntryArray
+            401:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+            403:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+                  schema: localizedErrorResponse
+            404:
+              description: The specified forecasting setting does not exist.
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+                  schema: localizedErrorResponse

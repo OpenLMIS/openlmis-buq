@@ -16,6 +16,7 @@
 package org.openlmis.buq.web.forecasting;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.notNullValue;
@@ -23,10 +24,13 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willReturn;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import com.google.common.collect.Lists;
+import com.google.common.collect.Maps;
 import com.jayway.restassured.response.ValidatableResponse;
 import guru.nidi.ramltester.junit.RamlMatchers;
 import java.util.Arrays;
@@ -36,6 +40,13 @@ import java.util.UUID;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.http.HttpStatus;
 import org.hibernate.exception.ConstraintViolationException;
+import org.javers.core.commit.CommitId;
+import org.javers.core.commit.CommitMetadata;
+import org.javers.core.diff.changetype.ValueChange;
+import org.javers.core.metamodel.object.GlobalId;
+import org.javers.core.metamodel.object.UnboundedValueObjectId;
+import org.javers.repository.jql.JqlQuery;
+import org.joda.time.LocalDateTime;
 import org.junit.Before;
 import org.junit.Test;
 import org.mockito.ArgumentCaptor;
@@ -57,12 +68,20 @@ public class PopulationSegmentControllerIntegrationTest extends BaseWebIntegrati
 
   private static final String RESOURCE_URL = PopulationSegmentController.RESOURCE_PATH;
   private static final String ID_URL = RESOURCE_URL + "/{id}";
+  private static final String AUDIT_LOG_URL = ID_URL + "/auditLog";
 
   private static final String CODE = "code";
   private static final String MESSAGE = "message";
 
   private final PopulationSegment segment = new PopulationSegmentDataBuilder().build();
   private final PopulationSegmentDto segmentDto = PopulationSegmentDto.newInstance(segment);
+
+  private final GlobalId globalId =
+      new UnboundedValueObjectId(PopulationSegment.class.getSimpleName());
+  private final ValueChange change =
+      new ValueChange(globalId, "name", "Children under 1", "Pregnant women");
+  private final CommitMetadata commitMetadata = new CommitMetadata(
+      "admin", Maps.newHashMap(), LocalDateTime.now(), new CommitId(1, 0));
 
   @Before
   public void setUp() {
@@ -409,6 +428,101 @@ public class PopulationSegmentControllerIntegrationTest extends BaseWebIntegrati
         .when()
         .post(RESOURCE_URL)
         .then();
+  }
+
+  @Test
+  public void shouldRetrieveAuditLogs() {
+    mockUserHasRight(ForecastingRights.MANAGE);
+    given(populationSegmentRepository.existsById(segment.getId())).willReturn(true);
+    givenChangesInAuditLog();
+
+    restAssured.given()
+        .header(HttpHeaders.AUTHORIZATION, getTokenHeader())
+        .pathParam(ID, segment.getId().toString())
+        .when()
+        .get(AUDIT_LOG_URL)
+        .then()
+        .statusCode(HttpStatus.SC_OK)
+        .body("", hasSize(1))
+        .body("changeType", hasItem(change.getClass().getSimpleName()))
+        .body("globalId.valueObject", hasItem(PopulationSegment.class.getSimpleName()))
+        .body("commitMetadata.author", hasItem(commitMetadata.getAuthor()))
+        .body("property", hasItem(change.getPropertyName()))
+        .body("left", hasItem(change.getLeft().toString()))
+        .body("right", hasItem(change.getRight().toString()));
+
+    assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
+  }
+
+  @Test
+  public void shouldRetrieveAuditLogsWithParameters() {
+    mockUserHasRight(ForecastingRights.MANAGE);
+    given(populationSegmentRepository.existsById(segment.getId())).willReturn(true);
+    givenChangesInAuditLog();
+
+    restAssured.given()
+        .header(HttpHeaders.AUTHORIZATION, getTokenHeader())
+        .pathParam(ID, segment.getId().toString())
+        .queryParam("author", commitMetadata.getAuthor())
+        .queryParam("changedPropertyName", change.getPropertyName())
+        .when()
+        .get(AUDIT_LOG_URL)
+        .then()
+        .statusCode(HttpStatus.SC_OK)
+        .body("", hasSize(1))
+        .body("property", hasItem(change.getPropertyName()));
+
+    assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
+  }
+
+  @Test
+  public void shouldReturnNotFoundForAuditLogOfMissingPopulationSegment() {
+    mockUserHasRight(ForecastingRights.MANAGE);
+    given(populationSegmentRepository.existsById(segment.getId())).willReturn(false);
+
+    restAssured.given()
+        .header(HttpHeaders.AUTHORIZATION, getTokenHeader())
+        .pathParam(ID, segment.getId().toString())
+        .when()
+        .get(AUDIT_LOG_URL)
+        .then()
+        .statusCode(HttpStatus.SC_NOT_FOUND)
+        .body(MESSAGE_KEY, is(MessageKeys.ERROR_POPULATION_SEGMENT_NOT_FOUND));
+
+    assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
+  }
+
+  @Test
+  public void shouldReturnForbiddenForAuditLogWithoutRight() {
+    mockUserHasNoRight(ForecastingRights.MANAGE);
+
+    restAssured.given()
+        .header(HttpHeaders.AUTHORIZATION, getTokenHeader())
+        .pathParam(ID, segment.getId().toString())
+        .when()
+        .get(AUDIT_LOG_URL)
+        .then()
+        .statusCode(HttpStatus.SC_FORBIDDEN);
+
+    verify(javers, never()).findChanges(any(JqlQuery.class));
+    assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
+  }
+
+  @Test
+  public void shouldReturnUnauthorizedForAuditLogWithoutToken() {
+    restAssured.given()
+        .pathParam(ID, segment.getId().toString())
+        .when()
+        .get(AUDIT_LOG_URL)
+        .then()
+        .statusCode(HttpStatus.SC_UNAUTHORIZED);
+
+    assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
+  }
+
+  private void givenChangesInAuditLog() {
+    change.bindToCommit(commitMetadata);
+    willReturn(Lists.newArrayList(change)).given(javers).findChanges(any(JqlQuery.class));
   }
 
   private ValidatableResponse get(UUID id) {
