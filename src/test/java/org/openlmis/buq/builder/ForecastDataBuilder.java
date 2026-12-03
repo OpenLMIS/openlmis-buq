@@ -58,6 +58,11 @@ public class ForecastDataBuilder {
     return this;
   }
 
+  public ForecastDataBuilder withSupervisoryNodeId(UUID supervisoryNodeId) {
+    this.supervisoryNodeId = supervisoryNodeId;
+    return this;
+  }
+
   public ForecastDataBuilder withLineItem(ForecastLineItem lineItem) {
     this.lineItems.add(lineItem);
     return this;

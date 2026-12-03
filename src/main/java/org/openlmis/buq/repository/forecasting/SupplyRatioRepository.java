@@ -15,17 +15,20 @@
 
 package org.openlmis.buq.repository.forecasting;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.UUID;
 import org.javers.spring.annotation.JaversSpringDataAuditable;
 import org.openlmis.buq.domain.forecasting.SupplyRatio;
 import org.openlmis.buq.repository.BaseAuditableRepository;
+import org.openlmis.buq.repository.forecasting.custom.SupplyRatioRepositoryCustom;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Query;
 
 @JaversSpringDataAuditable
 public interface SupplyRatioRepository extends
-    BaseAuditableRepository<SupplyRatio, UUID> {
+    BaseAuditableRepository<SupplyRatio, UUID>, SupplyRatioRepositoryCustom {
 
   @Query(value = "SELECT\n"
       + "    sr.*\n"
@@ -43,5 +46,7 @@ public interface SupplyRatioRepository extends
       + "    )\n",
       nativeQuery = true)
   Page<SupplyRatio> findAllWithoutSnapshots(Pageable pageable);
+
+  List<SupplyRatio> findByVaccineOrderableIdIn(Collection<UUID> vaccineOrderableIds);
 
 }

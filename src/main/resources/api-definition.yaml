@@ -40,6 +40,16 @@ schemas:
 - approveFacilityForecastingStats: !include schemas/approveFacilityForecastingStats.json
 - productGroup: !include schemas/productGroup.json
 - productGroupPage: !include schemas/productGroupPage.json
+- populationSegment: !include schemas/populationSegment.json
+- populationSegmentPage: !include schemas/populationSegmentPage.json
+- supplyRatio: !include schemas/supplyRatio.json
+- supplyRatioPage: !include schemas/supplyRatioPage.json
+- forecastingSetting: !include schemas/forecastingSetting.json
+- forecastingSettingPage: !include schemas/forecastingSettingPage.json
+- forecast: !include schemas/forecast.json
+- forecastPage: !include schemas/forecastPage.json
+- forecastPrepareRequest: !include schemas/forecastPrepareRequest.json
+- forecastRejectionRequest: !include schemas/forecastRejectionRequest.json
 
 - remarkArray: |
     {
@@ -1428,3 +1438,979 @@ resourceTypes:
                 Keep-Alive:
               body:
                 application/json:
+  /populationSegments:
+    displayName: populationSegments
+    get:
+      is: [ secured, paginated, sorted ]
+      description: Get a page of population segments, sorted by code unless sort is given.
+      responses:
+        200:
+          headers:
+            Keep-Alive:
+          body:
+            application/json:
+              schema: populationSegmentPage
+        401:
+          headers:
+            Keep-Alive:
+          body:
+            application/json:
+        403:
+          headers:
+            Keep-Alive:
+          body:
+            application/json:
+              schema: localizedErrorResponse
+    post:
+      is: [ secured ]
+      description: Creates a population segment. An id in the body is ignored.
+      body:
+        application/json:
+          schema: populationSegment
+      responses:
+        201:
+          headers:
+            Keep-Alive:
+          body:
+            application/json:
+              schema: populationSegment
+        400:
+          body:
+            application/json:
+              schema: localizedErrorResponse
+        401:
+          headers:
+            Keep-Alive:
+          body:
+            application/json:
+        403:
+          headers:
+            Keep-Alive:
+          body:
+            application/json:
+              schema: localizedErrorResponse
+    /{id}:
+      uriParameters:
+        id:
+          displayName: id
+          type: string
+          required: true
+          repeat: false
+      get:
+        is: [ secured ]
+        description: Get the chosen population segment.
+        responses:
+          200:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+                schema: populationSegment
+          401:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+          403:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+                schema: localizedErrorResponse
+          404:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+                schema: localizedErrorResponse
+      put:
+        is: [ secured ]
+        description: Updates an existing population segment.
+        body:
+          application/json:
+            schema: populationSegment
+        responses:
+          200:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+                schema: populationSegment
+          400:
+            body:
+              application/json:
+                schema: localizedErrorResponse
+          401:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+          403:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+                schema: localizedErrorResponse
+          404:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+                schema: localizedErrorResponse
+      delete:
+        is: [ secured ]
+        description: Removes a population segment. Refused while a forecasting setting or a forecast refers to it.
+        responses:
+          204:
+            headers:
+              Keep-Alive:
+          400:
+            body:
+              application/json:
+                schema: localizedErrorResponse
+          401:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+          403:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+                schema: localizedErrorResponse
+          404:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+                schema: localizedErrorResponse
+      /auditLog:
+        description: The audit log of a population segment.
+        get:
+          is: [ secured, paginated ]
+          description: Returns all or part of the population segment's audit log.
+          # Although /auditLog endpoints support "page" and "size" query parameters for pagination,
+          # they don't return the response body and set of pagination-related values expected to be
+          # returned for core domain resources.
+          queryParameters:
+            author:
+              displayName: author
+              description: Name of the author of changes which should be returned. By default, all changes are returned regardless of author.
+              type: string
+              required: false
+              repeat: false
+            changedPropertyName:
+              displayName: changedPropertyName
+              description: The name of the property about which changes should be returned. If null or empty, changes associated with any and all properties are returned.
+              type: string
+              required: false
+              repeat: false
+          responses:
+            200:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+                  schema: auditLogEntryArray
+            401:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+            403:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+                  schema: localizedErrorResponse
+            404:
+              description: The specified population segment does not exist.
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+                  schema: localizedErrorResponse
+  /supplyRatios:
+    displayName: supplyRatios
+    get:
+      is: [ secured, paginated, sorted ]
+      description: Get a page of supply ratios, optionally limited to a vaccine and a supply product.
+      queryParameters:
+        vaccineOrderableId:
+          displayName: vaccineOrderableId
+          type: string
+          required: false
+          repeat: false
+        supplyOrderableId:
+          displayName: supplyOrderableId
+          type: string
+          required: false
+          repeat: false
+      responses:
+        200:
+          headers:
+            Keep-Alive:
+          body:
+            application/json:
+              schema: supplyRatioPage
+        401:
+          headers:
+            Keep-Alive:
+          body:
+            application/json:
+        403:
+          headers:
+            Keep-Alive:
+          body:
+            application/json:
+              schema: localizedErrorResponse
+    post:
+      is: [ secured ]
+      description: Creates a supply ratio. An id in the body is ignored. Refused when the supply product has no commodity type.
+      body:
+        application/json:
+          schema: supplyRatio
+      responses:
+        201:
+          headers:
+            Keep-Alive:
+          body:
+            application/json:
+              schema: supplyRatio
+        400:
+          body:
+            application/json:
+              schema: localizedErrorResponse
+        401:
+          headers:
+            Keep-Alive:
+          body:
+            application/json:
+        403:
+          headers:
+            Keep-Alive:
+          body:
+            application/json:
+              schema: localizedErrorResponse
+    /{id}:
+      uriParameters:
+        id:
+          displayName: id
+          type: string
+          required: true
+          repeat: false
+      get:
+        is: [ secured ]
+        description: Get the chosen supply ratio.
+        responses:
+          200:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+                schema: supplyRatio
+          401:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+          403:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+                schema: localizedErrorResponse
+          404:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+                schema: localizedErrorResponse
+      put:
+        is: [ secured ]
+        description: Updates an existing supply ratio, with the same commodity type rule as creation.
+        body:
+          application/json:
+            schema: supplyRatio
+        responses:
+          200:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+                schema: supplyRatio
+          400:
+            body:
+              application/json:
+                schema: localizedErrorResponse
+          401:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+          403:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+                schema: localizedErrorResponse
+          404:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+                schema: localizedErrorResponse
+      delete:
+        is: [ secured ]
+        description: Removes a supply ratio. Forecasts keep the amounts computed from it.
+        responses:
+          204:
+            headers:
+              Keep-Alive:
+          401:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+          403:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+                schema: localizedErrorResponse
+          404:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+                schema: localizedErrorResponse
+      /auditLog:
+        description: The audit log of a supply ratio.
+        get:
+          is: [ secured, paginated ]
+          description: Returns all or part of the supply ratio's audit log.
+          # Although /auditLog endpoints support "page" and "size" query parameters for pagination,
+          # they don't return the response body and set of pagination-related values expected to be
+          # returned for core domain resources.
+          queryParameters:
+            author:
+              displayName: author
+              description: Name of the author of changes which should be returned. By default, all changes are returned regardless of author.
+              type: string
+              required: false
+              repeat: false
+            changedPropertyName:
+              displayName: changedPropertyName
+              description: The name of the property about which changes should be returned. If null or empty, changes associated with any and all properties are returned.
+              type: string
+              required: false
+              repeat: false
+          responses:
+            200:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+                  schema: auditLogEntryArray
+            401:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+            403:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+                  schema: localizedErrorResponse
+            404:
+              description: The specified supply ratio does not exist.
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+                  schema: localizedErrorResponse
+  /forecastingSettings:
+    displayName: forecastingSettings
+    get:
+      is: [ secured, paginated, sorted ]
+      description: Get a page of forecasting settings, optionally limited to a program and a product.
+      queryParameters:
+        programId:
+          displayName: programId
+          type: string
+          required: false
+          repeat: false
+        orderableId:
+          displayName: orderableId
+          type: string
+          required: false
+          repeat: false
+      responses:
+        200:
+          headers:
+            Keep-Alive:
+          body:
+            application/json:
+              schema: forecastingSettingPage
+        401:
+          headers:
+            Keep-Alive:
+          body:
+            application/json:
+        403:
+          headers:
+            Keep-Alive:
+          body:
+            application/json:
+              schema: localizedErrorResponse
+    post:
+      is: [ secured ]
+      description: Creates a forecasting setting. An id in the body is ignored. Refused when the product has no commodity type, or when another product of its commodity type is forecast in the program.
+      body:
+        application/json:
+          schema: forecastingSetting
+      responses:
+        201:
+          headers:
+            Keep-Alive:
+          body:
+            application/json:
+              schema: forecastingSetting
+        400:
+          body:
+            application/json:
+              schema: localizedErrorResponse
+        401:
+          headers:
+            Keep-Alive:
+          body:
+            application/json:
+        403:
+          headers:
+            Keep-Alive:
+          body:
+            application/json:
+              schema: localizedErrorResponse
+    /{id}:
+      uriParameters:
+        id:
+          displayName: id
+          type: string
+          required: true
+          repeat: false
+      get:
+        is: [ secured ]
+        description: Get the chosen forecasting setting.
+        responses:
+          200:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+                schema: forecastingSetting
+          401:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+          403:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+                schema: localizedErrorResponse
+          404:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+                schema: localizedErrorResponse
+      put:
+        is: [ secured ]
+        description: Updates an existing forecasting setting, with the same commodity type rules as creation.
+        body:
+          application/json:
+            schema: forecastingSetting
+        responses:
+          200:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+                schema: forecastingSetting
+          400:
+            body:
+              application/json:
+                schema: localizedErrorResponse
+          401:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+          403:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+                schema: localizedErrorResponse
+          404:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+                schema: localizedErrorResponse
+      delete:
+        is: [ secured ]
+        description: Removes a forecasting setting. Forecasts keep the values they were computed from.
+        responses:
+          204:
+            headers:
+              Keep-Alive:
+          401:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+          403:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+                schema: localizedErrorResponse
+          404:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+                schema: localizedErrorResponse
+      /auditLog:
+        description: The audit log of a forecasting setting.
+        get:
+          is: [ secured, paginated ]
+          description: Returns all or part of the forecasting setting's audit log.
+          # Although /auditLog endpoints support "page" and "size" query parameters for pagination,
+          # they don't return the response body and set of pagination-related values expected to be
+          # returned for core domain resources.
+          queryParameters:
+            author:
+              displayName: author
+              description: Name of the author of changes which should be returned. By default, all changes are returned regardless of author.
+              type: string
+              required: false
+              repeat: false
+            changedPropertyName:
+              displayName: changedPropertyName
+              description: The name of the property about which changes should be returned. If null or empty, changes associated with any and all properties are returned.
+              type: string
+              required: false
+              repeat: false
+          responses:
+            200:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+                  schema: auditLogEntryArray
+            401:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+            403:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+                  schema: localizedErrorResponse
+            404:
+              description: The specified forecasting setting does not exist.
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+                  schema: localizedErrorResponse
+  /forecasts:
+    displayName: forecasts
+    get:
+      is: [ secured, paginated, sorted ]
+      description: >
+        Searches the forecasts the user may view: those of the programs and facilities the user
+        holds a vaccine forecast right for, directly or through a supervisory node, or all of
+        them with VACCINE_FORECAST_MANAGE. Results carry no line items or status history.
+        Requires any vaccine forecast right.
+      queryParameters:
+        facilityId:
+          displayName: facilityId
+          description: Only forecasts of this facility.
+          type: string
+          required: false
+          repeat: false
+        programId:
+          displayName: programId
+          description: Only forecasts of this program.
+          type: string
+          required: false
+          repeat: false
+        targetYear:
+          displayName: targetYear
+          description: Only forecasts of this year.
+          type: string
+          required: false
+          repeat: false
+        status:
+          displayName: status
+          description: Only forecasts in these statuses; repeat the parameter for several.
+          type: string
+          required: false
+          repeat: true
+      responses:
+        200:
+          headers:
+            Keep-Alive:
+          body:
+            application/json:
+              schema: forecastPage
+        400:
+          body:
+            application/json:
+              schema: localizedErrorResponse
+        401:
+          headers:
+            Keep-Alive:
+          body:
+            application/json:
+        403:
+          headers:
+            Keep-Alive:
+          body:
+            application/json:
+              schema: localizedErrorResponse
+    /forApproval:
+      get:
+        is: [ secured, paginated, sorted ]
+        description: >
+          Lists the program's AUTHORIZED and IN_APPROVAL forecasts that wait at a supervisory
+          node where the user holds VACCINE_FORECAST_APPROVE for the program. Results carry no
+          line items or status history.
+        queryParameters:
+          programId:
+            displayName: programId
+            type: string
+            required: true
+            repeat: false
+        responses:
+          200:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+                schema: forecastPage
+          401:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+          403:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+                schema: localizedErrorResponse
+    /prepare:
+      post:
+        is: [ secured ]
+        description: >
+          Prepares a DRAFT forecast for a facility, program and target year, with one vaccine line
+          item per product of the program that has a forecasting setting and one supply line item
+          per supply reached through a supply ratio. Without catchmentPopulation in the body, the
+          facility's extraData.catchmentPopulation is used. An existing DRAFT gets its line items
+          recalculated, and a REJECTED forecast goes back to DRAFT and is recalculated; a forecast
+          in any other status is refused. Requires VACCINE_FORECAST_PREPARE for the program and
+          facility.
+        body:
+          application/json:
+            schema: forecastPrepareRequest
+        responses:
+          201:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+                schema: forecast
+          400:
+            body:
+              application/json:
+                schema: localizedErrorResponse
+          401:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+          403:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+                schema: localizedErrorResponse
+          404:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+                schema: localizedErrorResponse
+    /{id}:
+      uriParameters:
+        id:
+          displayName: id
+          type: string
+          required: true
+          repeat: false
+      get:
+        is: [ secured ]
+        description: >
+          Gets the forecast with its line items and its status history, in the order it
+          happened; a change to REJECTED carries its rejection. Requires any vaccine forecast
+          right for the forecast's program and facility, or VACCINE_FORECAST_MANAGE.
+        responses:
+          200:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+                schema: forecast
+          401:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+          403:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+                schema: localizedErrorResponse
+          404:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+                schema: localizedErrorResponse
+      delete:
+        is: [ secured ]
+        description: >
+          Deletes a DRAFT forecast with its line items and status history. Requires
+          VACCINE_FORECAST_PREPARE for the forecast's program and facility.
+        responses:
+          204:
+            headers:
+              Keep-Alive:
+          400:
+            body:
+              application/json:
+                schema: localizedErrorResponse
+          401:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+          403:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+                schema: localizedErrorResponse
+          404:
+            headers:
+              Keep-Alive:
+            body:
+              application/json:
+                schema: localizedErrorResponse
+      /auditLog:
+        get:
+          is: [ secured, paginated ]
+          description: >
+            Returns all or part of the forecast's audit log. Requires VACCINE_FORECAST_MANAGE.
+          queryParameters:
+            author:
+              displayName: author
+              description: Name of the author of changes which should be returned. By default, all changes are returned regardless of author.
+              type: string
+              required: false
+              repeat: false
+            changedPropertyName:
+              displayName: changedPropertyName
+              description: The name of the property about which changes should be returned. If null or empty, changes associated with any and all properties are returned.
+              type: string
+              required: false
+              repeat: false
+          responses:
+            200:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+                  schema: auditLogEntryArray
+            401:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+            403:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+                  schema: localizedErrorResponse
+            404:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+                  schema: localizedErrorResponse
+      /submit:
+        post:
+          is: [ secured ]
+          description: >
+            Submits a DRAFT or REJECTED forecast. On a program that skips authorization, the
+            forecast is authorized in the same step and sent to the supervisory node of its facility
+            and program, which must exist. Requires VACCINE_FORECAST_SUBMIT for the forecast's program
+            and facility. A forecast in another status gives 400.
+          responses:
+            200:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+                  schema: forecast
+            400:
+              body:
+                application/json:
+                  schema: localizedErrorResponse
+            401:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+            403:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+                  schema: localizedErrorResponse
+            404:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+                  schema: localizedErrorResponse
+      /authorize:
+        post:
+          is: [ secured ]
+          description: >
+            Authorizes a SUBMITTED forecast and sends it to the supervisory node of its facility and
+            program; without such a node it is refused. Requires VACCINE_FORECAST_AUTHORIZE for the
+            forecast's program and facility.
+          responses:
+            200:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+                  schema: forecast
+            400:
+              body:
+                application/json:
+                  schema: localizedErrorResponse
+            401:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+            403:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+                  schema: localizedErrorResponse
+            404:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+                  schema: localizedErrorResponse
+      /approve:
+        post:
+          is: [ secured ]
+          description: >
+            Approves an AUTHORIZED or IN_APPROVAL forecast at the supervisory node it waits at. The
+            forecast is APPROVED at a node with a supply line for the program or without a parent;
+            otherwise it moves IN_APPROVAL to the parent node. Requires VACCINE_FORECAST_APPROVE for
+            the forecast's program and facility, and through a role at the forecast's node.
+          responses:
+            200:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+                  schema: forecast
+            400:
+              body:
+                application/json:
+                  schema: localizedErrorResponse
+            401:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+            403:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+                  schema: localizedErrorResponse
+            404:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+                  schema: localizedErrorResponse
+      /reject:
+        post:
+          is: [ secured ]
+          description: >
+            Rejects an AUTHORIZED or IN_APPROVAL forecast, with at least one rejection reason. The
+            forecast leaves the approval chain and can be prepared or submitted again. Requires
+            VACCINE_FORECAST_APPROVE as approve does.
+          body:
+            application/json:
+              schema: forecastRejectionRequest
+          responses:
+            200:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+                  schema: forecast
+            400:
+              body:
+                application/json:
+                  schema: localizedErrorResponse
+            401:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+            403:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+                  schema: localizedErrorResponse
+            404:
+              headers:
+                Keep-Alive:
+              body:
+                application/json:
+                  schema: localizedErrorResponse
