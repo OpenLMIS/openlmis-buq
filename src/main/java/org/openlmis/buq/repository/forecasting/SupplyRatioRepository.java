@@ -19,13 +19,14 @@ import java.util.UUID;
 import org.javers.spring.annotation.JaversSpringDataAuditable;
 import org.openlmis.buq.domain.forecasting.SupplyRatio;
 import org.openlmis.buq.repository.BaseAuditableRepository;
+import org.openlmis.buq.repository.forecasting.custom.SupplyRatioRepositoryCustom;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Query;
 
 @JaversSpringDataAuditable
 public interface SupplyRatioRepository extends
-    BaseAuditableRepository<SupplyRatio, UUID> {
+    BaseAuditableRepository<SupplyRatio, UUID>, SupplyRatioRepositoryCustom {
 
   @Query(value = "SELECT\n"
       + "    sr.*\n"

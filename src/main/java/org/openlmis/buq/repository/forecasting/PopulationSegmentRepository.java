@@ -22,10 +22,15 @@ import org.openlmis.buq.repository.BaseAuditableRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 @JaversSpringDataAuditable
 public interface PopulationSegmentRepository extends
     BaseAuditableRepository<PopulationSegment, UUID> {
+
+  @Query("SELECT CASE WHEN COUNT(li) > 0 THEN true ELSE false END"
+      + " FROM ForecastLineItem li WHERE li.populationSegment.id = :segmentId")
+  boolean isReferencedByForecastLineItem(@Param("segmentId") UUID segmentId);
 
   @Query(value = "SELECT\n"
       + "    ps.*\n"
