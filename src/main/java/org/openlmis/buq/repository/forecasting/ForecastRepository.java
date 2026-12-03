@@ -15,12 +15,15 @@
 
 package org.openlmis.buq.repository.forecasting;
 
+import java.util.Optional;
 import java.util.UUID;
+import javax.persistence.LockModeType;
 import org.javers.spring.annotation.JaversSpringDataAuditable;
 import org.openlmis.buq.domain.forecasting.Forecast;
 import org.openlmis.buq.repository.BaseAuditableRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.PagingAndSortingRepository;
 
@@ -28,6 +31,14 @@ import org.springframework.data.repository.PagingAndSortingRepository;
 public interface ForecastRepository extends
     PagingAndSortingRepository<Forecast, UUID>,
     BaseAuditableRepository<Forecast, UUID> {
+
+  /**
+   * Finds the forecast and locks its row until the transaction ends, so two prepares of one
+   * draft run one after the other instead of deleting each other's line items.
+   */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  Optional<Forecast> findByFacilityIdAndProgramIdAndTargetYear(UUID facilityId, UUID programId,
+      Integer targetYear);
 
   @Query(value = "SELECT\n"
       + "    f.*\n"

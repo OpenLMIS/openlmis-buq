@@ -15,17 +15,23 @@
 
 package org.openlmis.buq.repository.forecasting;
 
+import java.util.List;
 import java.util.UUID;
 import org.javers.spring.annotation.JaversSpringDataAuditable;
 import org.openlmis.buq.domain.forecasting.ForecastingSetting;
 import org.openlmis.buq.repository.BaseAuditableRepository;
+import org.openlmis.buq.repository.forecasting.custom.ForecastingSettingRepositoryCustom;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Query;
 
 @JaversSpringDataAuditable
 public interface ForecastingSettingRepository extends
-    BaseAuditableRepository<ForecastingSetting, UUID> {
+    BaseAuditableRepository<ForecastingSetting, UUID>, ForecastingSettingRepositoryCustom {
+
+  boolean existsByPopulationSegmentId(UUID segmentId);
+
+  List<ForecastingSetting> findByProgramId(UUID programId);
 
   @Query(value = "SELECT\n"
       + "    fs.*\n"
