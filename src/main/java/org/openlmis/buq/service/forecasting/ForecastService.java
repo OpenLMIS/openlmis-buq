@@ -15,6 +15,8 @@
 
 package org.openlmis.buq.service.forecasting;
 
+import static org.openlmis.buq.repository.AuditedSaves.saveAndAudit;
+
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -131,9 +133,7 @@ public class ForecastService {
         .orElseGet(() -> newForecast(facilityId, programId, targetYear, catchment));
     forecast.replaceLineItems(lineItems);
 
-    // save, then flush: the audit log records save(..) but not saveAndFlush(..)
-    Forecast saved = forecastRepository.save(forecast);
-    forecastRepository.flush();
+    Forecast saved = saveAndAudit(forecastRepository, forecast);
 
     return new PreparedForecast(saved, productsWithoutSetting(orderablesById, settings, ratios));
   }
