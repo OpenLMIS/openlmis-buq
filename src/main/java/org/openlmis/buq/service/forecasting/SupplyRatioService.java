@@ -15,10 +15,10 @@
 
 package org.openlmis.buq.service.forecasting;
 
+import static org.openlmis.buq.repository.AuditedSaves.saveAndAudit;
+
 import java.util.Objects;
-import java.util.Optional;
 import java.util.UUID;
-import org.apache.commons.lang3.StringUtils;
 import org.openlmis.buq.domain.forecasting.SupplyRatio;
 import org.openlmis.buq.dto.forecasting.SupplyRatioDto;
 import org.openlmis.buq.dto.referencedata.BasicOrderableDto;
@@ -27,14 +27,13 @@ import org.openlmis.buq.exception.ValidationMessageException;
 import org.openlmis.buq.i18n.MessageKeys;
 import org.openlmis.buq.repository.forecasting.SupplyRatioRepository;
 import org.openlmis.buq.service.referencedata.OrderableReferenceDataService;
-import org.openlmis.buq.util.Message;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 /**
- * Creates and updates supply ratios. The supply product must have a commodity type, since
- * requisitions take the ideal stock amount of a supply through its commodity type, as they do for
- * a vaccine.
+ * Creates and updates supply ratios. Both products must exist in referencedata, and the supply
+ * product must have a commodity type, since requisitions take the ideal stock amount of a supply
+ * through its commodity type, as they do for a vaccine.
  */
 @Service
 public class SupplyRatioService {
@@ -54,7 +53,7 @@ public class SupplyRatioService {
     SupplyRatio supplyRatio = SupplyRatio.newInstance(dto);
     supplyRatio.setId(null);
 
-    return saveAndAudit(supplyRatio);
+    return saveAndAudit(supplyRatioRepository, supplyRatio);
   }
 
   /**
@@ -67,7 +66,7 @@ public class SupplyRatioService {
 
     supplyRatio.updateFrom(dto);
 
-    return saveAndAudit(supplyRatio);
+    return saveAndAudit(supplyRatioRepository, supplyRatio);
   }
 
   private void validate(SupplyRatioDto dto) {
@@ -75,22 +74,12 @@ public class SupplyRatioService {
       throw new ValidationMessageException(MessageKeys.ERROR_SUPPLY_RATIO_SAME_ORDERABLE);
     }
 
-    BasicOrderableDto supply = Optional
-        .ofNullable(orderableReferenceDataService.findOne(dto.getSupplyOrderableId()))
-        .orElseThrow(() -> new ValidationMessageException(new Message(
-            MessageKeys.ERROR_SUPPLY_RATIO_ORDERABLE_NOT_FOUND, dto.getSupplyOrderableId())));
-
-    if (StringUtils.isBlank(supply.getCommodityType())) {
-      throw new ValidationMessageException(new Message(
-          MessageKeys.ERROR_SUPPLY_RATIO_COMMODITY_TYPE_MISSING, supply.getProductCode()));
-    }
-  }
-
-  // JaVers audits save(), not saveAndFlush(); the flush still surfaces constraint violations here.
-  private SupplyRatio saveAndAudit(SupplyRatio supplyRatio) {
-    SupplyRatio saved = supplyRatioRepository.save(supplyRatio);
-    supplyRatioRepository.flush();
-    return saved;
+    ForecastingOrderables.find(orderableReferenceDataService, dto.getVaccineOrderableId(),
+        MessageKeys.ERROR_SUPPLY_RATIO_ORDERABLE_NOT_FOUND);
+    BasicOrderableDto supply = ForecastingOrderables.find(orderableReferenceDataService,
+        dto.getSupplyOrderableId(), MessageKeys.ERROR_SUPPLY_RATIO_ORDERABLE_NOT_FOUND);
+    ForecastingOrderables.requireCommodityType(supply,
+        MessageKeys.ERROR_SUPPLY_RATIO_COMMODITY_TYPE_MISSING);
   }
 
 }

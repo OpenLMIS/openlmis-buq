@@ -15,12 +15,13 @@
 
 package org.openlmis.buq.service.forecasting;
 
+import static org.openlmis.buq.repository.AuditedSaves.saveAndAudit;
+
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
-import org.apache.commons.lang3.StringUtils;
 import org.openlmis.buq.domain.forecasting.ForecastingSetting;
 import org.openlmis.buq.domain.forecasting.PopulationSegment;
 import org.openlmis.buq.dto.forecasting.ForecastingSettingDto;
@@ -62,7 +63,7 @@ public class ForecastingSettingService {
     ForecastingSetting setting = ForecastingSetting.newInstance(dto, segment);
     setting.setId(null);
 
-    return saveAndAudit(setting);
+    return saveAndAudit(forecastingSettingRepository, setting);
   }
 
   /**
@@ -75,7 +76,7 @@ public class ForecastingSettingService {
 
     setting.updateFrom(dto, segment);
 
-    return saveAndAudit(setting);
+    return saveAndAudit(forecastingSettingRepository, setting);
   }
 
   private PopulationSegment validate(ForecastingSettingDto dto, UUID settingId) {
@@ -84,17 +85,10 @@ public class ForecastingSettingService {
             MessageKeys.ERROR_FORECASTING_SETTING_SEGMENT_NOT_FOUND,
             dto.getPopulationSegmentId())));
 
-    BasicOrderableDto orderable = Optional
-        .ofNullable(orderableReferenceDataService.findOne(dto.getOrderableId()))
-        .orElseThrow(() -> new ValidationMessageException(new Message(
-            MessageKeys.ERROR_FORECASTING_SETTING_ORDERABLE_NOT_FOUND, dto.getOrderableId())));
-
-    String commodityType = orderable.getCommodityType();
-    if (StringUtils.isBlank(commodityType)) {
-      throw new ValidationMessageException(new Message(
-          MessageKeys.ERROR_FORECASTING_SETTING_COMMODITY_TYPE_MISSING,
-          orderable.getProductCode()));
-    }
+    BasicOrderableDto orderable = ForecastingOrderables.find(orderableReferenceDataService,
+        dto.getOrderableId(), MessageKeys.ERROR_FORECASTING_SETTING_ORDERABLE_NOT_FOUND);
+    String commodityType = ForecastingOrderables.requireCommodityType(orderable,
+        MessageKeys.ERROR_FORECASTING_SETTING_COMMODITY_TYPE_MISSING);
 
     findForecastedOrderableWithCommodityType(dto, settingId, commodityType)
         .ifPresent(other -> {
@@ -129,13 +123,6 @@ public class ForecastingSettingService {
         .stream()
         .filter(other -> commodityType.equals(other.getCommodityType()))
         .findFirst();
-  }
-
-  // JaVers audits save(), not saveAndFlush(); the flush still surfaces constraint violations here.
-  private ForecastingSetting saveAndAudit(ForecastingSetting setting) {
-    ForecastingSetting saved = forecastingSettingRepository.save(setting);
-    forecastingSettingRepository.flush();
-    return saved;
   }
 
 }
