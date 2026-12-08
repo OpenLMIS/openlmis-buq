@@ -31,9 +31,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 /**
- * Creates and updates supply ratios. The supply product must have a commodity type, since
- * requisitions take the ideal stock amount of a supply through its commodity type, as they do for
- * a vaccine.
+ * Creates and updates supply ratios. Both products must exist in referencedata, and the supply
+ * product must have a commodity type, since requisitions take the ideal stock amount of a supply
+ * through its commodity type, as they do for a vaccine.
  */
 @Service
 public class SupplyRatioService {
@@ -74,6 +74,8 @@ public class SupplyRatioService {
       throw new ValidationMessageException(MessageKeys.ERROR_SUPPLY_RATIO_SAME_ORDERABLE);
     }
 
+    ForecastingOrderables.find(orderableReferenceDataService, dto.getVaccineOrderableId(),
+        MessageKeys.ERROR_SUPPLY_RATIO_ORDERABLE_NOT_FOUND);
     BasicOrderableDto supply = ForecastingOrderables.find(orderableReferenceDataService,
         dto.getSupplyOrderableId(), MessageKeys.ERROR_SUPPLY_RATIO_ORDERABLE_NOT_FOUND);
     ForecastingOrderables.requireCommodityType(supply,

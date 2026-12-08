@@ -1663,7 +1663,7 @@ resourceTypes:
               schema: localizedErrorResponse
     post:
       is: [ secured ]
-      description: Creates a supply ratio. An id in the body is ignored. Refused when the supply product has no commodity type.
+      description: Creates a supply ratio. An id in the body is ignored. Refused when the vaccine or the supply product does not exist, or when the supply product has no commodity type.
       body:
         application/json:
           schema: supplyRatio
@@ -1725,7 +1725,7 @@ resourceTypes:
                 schema: localizedErrorResponse
       put:
         is: [ secured ]
-        description: Updates an existing supply ratio, with the same commodity type rule as creation.
+        description: Updates an existing supply ratio, with the same product checks as creation.
         body:
           application/json:
             schema: supplyRatio

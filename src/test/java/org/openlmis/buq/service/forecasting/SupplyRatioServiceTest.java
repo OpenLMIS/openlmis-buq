@@ -56,6 +56,10 @@ public class SupplyRatioServiceTest {
   @InjectMocks
   private SupplyRatioService supplyRatioService;
 
+  private final BasicOrderableDto measles = new OrderableDtoDataBuilder()
+      .withCommodityType("measles")
+      .buildAsDto();
+
   private final BasicOrderableDto syringe = new OrderableDtoDataBuilder()
       .withCommodityType("ad-syringe")
       .buildAsDto();
@@ -65,12 +69,14 @@ public class SupplyRatioServiceTest {
   @Before
   public void setUp() {
     dto = SupplyRatioDto.newInstance(new SupplyRatioDataBuilder()
+        .withVaccineOrderableId(measles.getId())
         .withSupplyOrderableId(syringe.getId())
         .build());
   }
 
   @Test
   public void shouldCreateRatioWithoutIdForSupplyWithCommodityType() {
+    givenVaccineOrderable(measles);
     givenSupplyOrderable(syringe);
     givenSaveReturnsArgument();
 
@@ -92,7 +98,31 @@ public class SupplyRatioServiceTest {
   }
 
   @Test
+  public void shouldRefuseUnknownVaccineOrderable() {
+    givenVaccineOrderable(null);
+
+    assertThatThrownBy(() -> supplyRatioService.create(dto))
+        .isInstanceOf(ValidationMessageException.class)
+        .hasMessage(MessageKeys.ERROR_SUPPLY_RATIO_ORDERABLE_NOT_FOUND + ": " + measles.getId());
+    verify(orderableReferenceDataService, never()).findOne(syringe.getId());
+    verify(supplyRatioRepository, never()).save(any(SupplyRatio.class));
+  }
+
+  @Test
+  public void shouldRefuseUpdateToUnknownVaccineOrderable() {
+    SupplyRatio existing = new SupplyRatioDataBuilder().build();
+    when(supplyRatioRepository.findById(existing.getId())).thenReturn(Optional.of(existing));
+    givenVaccineOrderable(null);
+
+    assertThatThrownBy(() -> supplyRatioService.update(existing.getId(), dto))
+        .isInstanceOf(ValidationMessageException.class)
+        .hasMessage(MessageKeys.ERROR_SUPPLY_RATIO_ORDERABLE_NOT_FOUND + ": " + measles.getId());
+    verify(supplyRatioRepository, never()).save(any(SupplyRatio.class));
+  }
+
+  @Test
   public void shouldRefuseUnknownSupplyOrderable() {
+    givenVaccineOrderable(measles);
     when(orderableReferenceDataService.findOne(syringe.getId())).thenReturn(null);
 
     assertThatThrownBy(() -> supplyRatioService.create(dto))
@@ -103,6 +133,7 @@ public class SupplyRatioServiceTest {
 
   @Test
   public void shouldRefuseSupplyWithoutCommodityType() {
+    givenVaccineOrderable(measles);
     givenSupplyOrderable(new OrderableDtoDataBuilder().withId(syringe.getId()).buildAsDto());
 
     assertThatThrownBy(() -> supplyRatioService.create(dto))
@@ -115,6 +146,7 @@ public class SupplyRatioServiceTest {
   public void shouldUpdateRatioKeepingId() {
     SupplyRatio existing = new SupplyRatioDataBuilder().build();
     when(supplyRatioRepository.findById(existing.getId())).thenReturn(Optional.of(existing));
+    givenVaccineOrderable(measles);
     givenSupplyOrderable(syringe);
     givenSaveReturnsArgument();
     dto.setId(existing.getId());
@@ -132,6 +164,7 @@ public class SupplyRatioServiceTest {
   public void shouldRefuseUpdateToSupplyWithoutCommodityType() {
     SupplyRatio existing = new SupplyRatioDataBuilder().build();
     when(supplyRatioRepository.findById(existing.getId())).thenReturn(Optional.of(existing));
+    givenVaccineOrderable(measles);
     givenSupplyOrderable(new OrderableDtoDataBuilder().withId(syringe.getId()).buildAsDto());
 
     assertThatThrownBy(() -> supplyRatioService.update(existing.getId(), dto))
@@ -156,6 +189,7 @@ public class SupplyRatioServiceTest {
   public void shouldRefuseUpdateToUnknownSupplyOrderable() {
     SupplyRatio existing = new SupplyRatioDataBuilder().build();
     when(supplyRatioRepository.findById(existing.getId())).thenReturn(Optional.of(existing));
+    givenVaccineOrderable(measles);
     when(orderableReferenceDataService.findOne(syringe.getId())).thenReturn(null);
 
     assertThatThrownBy(() -> supplyRatioService.update(existing.getId(), dto))
@@ -172,6 +206,10 @@ public class SupplyRatioServiceTest {
     assertThatThrownBy(() -> supplyRatioService.update(id, dto))
         .isInstanceOf(NotFoundException.class)
         .hasMessageContaining(MessageKeys.ERROR_SUPPLY_RATIO_NOT_FOUND);
+  }
+
+  private void givenVaccineOrderable(BasicOrderableDto orderable) {
+    when(orderableReferenceDataService.findOne(measles.getId())).thenReturn(orderable);
   }
 
   private void givenSupplyOrderable(BasicOrderableDto orderable) {
