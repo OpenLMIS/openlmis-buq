@@ -15,6 +15,10 @@
 
 package org.openlmis.buq.service.role;
 
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+
 /**
  * Names the rights the forecasting endpoints check. The rights themselves are defined by the
  * referencedata service, and a check on a name it doesn't know fails for every user token.
@@ -26,6 +30,15 @@ public final class ForecastingRights {
   public static final String AUTHORIZE = "VACCINE_FORECAST_AUTHORIZE";
   public static final String APPROVE = "VACCINE_FORECAST_APPROVE";
   public static final String MANAGE = "VACCINE_FORECAST_MANAGE";
+
+  /**
+   * The rights held for a program at a facility, directly or through a supervisory node.
+   */
+  public static final List<String> SUPERVISION = Collections.unmodifiableList(
+      Arrays.asList(PREPARE, SUBMIT, AUTHORIZE, APPROVE));
+
+  public static final List<String> ALL = Collections.unmodifiableList(
+      Arrays.asList(PREPARE, SUBMIT, AUTHORIZE, APPROVE, MANAGE));
 
   private ForecastingRights() {
   }

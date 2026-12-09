@@ -17,6 +17,8 @@ package org.openlmis.buq.repository.forecasting;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Collections;
+import java.util.List;
 import java.util.UUID;
 import javax.persistence.EntityManager;
 import org.junit.Before;
@@ -85,6 +87,24 @@ public class ForecastRejectionRepositoryIntegrationTest extends
         .containsExactlyInAnyOrderElementsOf(rejection.getRejectionReasonIds());
     assertThat(found.getGeneralComments()).isEqualTo(rejection.getGeneralComments());
     assertThat(found.getStatusChange().getId()).isEqualTo(statusChange.getId());
+  }
+
+  @Test
+  public void shouldFindRejectionsByStatusChangeIds() {
+    final ForecastRejection rejection = forecastRejectionRepository.saveAndFlush(
+        generateInstance());
+    Forecast other = new ForecastDataBuilder().withStatus(ForecastStatus.REJECTED).buildAsNew();
+    ForecastStatusChange otherStatusChange = other.addStatusChange(UUID.randomUUID());
+    forecastRepository.saveAndFlush(other);
+    forecastRejectionRepository.saveAndFlush(new ForecastRejectionDataBuilder()
+        .withStatusChange(otherStatusChange)
+        .buildAsNew());
+    entityManager.clear();
+
+    List<ForecastRejection> found = forecastRejectionRepository.findByStatusChangeIdIn(
+        Collections.singleton(statusChange.getId()));
+
+    assertThat(found).extracting(ForecastRejection::getId).containsExactly(rejection.getId());
   }
 
   @Test
