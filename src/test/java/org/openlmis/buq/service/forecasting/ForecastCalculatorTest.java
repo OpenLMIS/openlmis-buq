@@ -43,7 +43,7 @@ import org.openlmis.buq.i18n.MessageKeys;
 @SuppressWarnings("PMD.TooManyMethods")
 public class ForecastCalculatorTest {
 
-  // The technical document's worked example (Fig 10): Central PHO, EPI, target year 2025.
+  // A worked example: Central PHO, EPI, target year 2025, catchment population 2,252,483.
   private static final int CATCHMENT = 2252483;
   private static final BigDecimal CHB1 = new BigDecimal("3.50");
   private static final BigDecimal CHB5 = new BigDecimal("3.40");
@@ -256,8 +256,8 @@ public class ForecastCalculatorTest {
   }
 
   private List<ExampleRow> workedExample() {
-    // Expected amounts use the exact wastage factor. Only BCG (wastage 50 %, factor 2) matches
-    // the document's figures, which were computed with the factor truncated to two decimals.
+    // Expected amounts use the exact wastage factor 100 / (100 - wastage %). A factor truncated to
+    // two decimals would give different amounts for every row except BCG (wastage 50 %, factor 2).
     return Arrays.asList(
         new ExampleRow("MR-5", CHB5, "95", "5", 2, 76584, 153168, 1276, 154444),
         new ExampleRow("BCG", CHB1, "95", "50", 1, 78837, 149790, 1248, 151038),
