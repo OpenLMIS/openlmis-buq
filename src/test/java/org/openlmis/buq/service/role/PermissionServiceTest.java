@@ -72,6 +72,7 @@ public class PermissionServiceTest {
   private static final String API_KEY_PREFIX = "api-key-client-";
   private static final UUID APPROVE_BUQ_RIGHT_ID = UUID.randomUUID();
   private static final UUID MANAGE_BUQ_RIGHT_ID = UUID.randomUUID();
+  private static final UUID SUBMIT_FORECAST_RIGHT_ID = UUID.randomUUID();
 
   @Mock
   private AuthenticationHelper authenticationHelper;
@@ -374,6 +375,63 @@ public class PermissionServiceTest {
     verify(authenticationHelper, never()).getCurrentUser();
   }
 
+  @Test
+  public void shouldReturnProgramFacilityPairsOfForecastSupervisionRights() {
+    UUID otherFacilityId = UUID.randomUUID();
+    stubPermissionStrings(ForecastingRights.SUBMIT + "|" + facilityId + "|" + programId,
+        ForecastingRights.APPROVE + "|" + otherFacilityId + "|" + programId,
+        PREPARE_BUQ + "|" + otherFacilityId + "|" + UUID.randomUUID(),
+        MANAGE_BUQ);
+
+    Set<Pair<UUID, UUID>> expected = new HashSet<>(Arrays.asList(
+        new ImmutablePair<>(programId, facilityId),
+        new ImmutablePair<>(programId, otherFacilityId)));
+    assertEquals(Optional.of(expected), permissionService.getViewableProgramFacilityPairs(
+        ForecastingRights.SUPERVISION, ForecastingRights.MANAGE));
+  }
+
+  @Test
+  public void shouldNotRestrictViewableForecastsForForecastManageRight() {
+    stubPermissionStrings(ForecastingRights.MANAGE);
+
+    assertEquals(Optional.empty(), permissionService.getViewableProgramFacilityPairs(
+        ForecastingRights.SUPERVISION, ForecastingRights.MANAGE));
+  }
+
+  @Test
+  public void shouldNotRestrictViewableForecastsForServiceToken() {
+    when(authentication.isClientOnly()).thenReturn(true);
+
+    assertEquals(Optional.empty(), permissionService.getViewableProgramFacilityPairs(
+        ForecastingRights.SUPERVISION, ForecastingRights.MANAGE));
+    verify(authenticationHelper, never()).getCurrentUser();
+  }
+
+  @Test
+  public void shouldAllowViewingForecastWithAnySupervisionRightForItsProgramAndFacility() {
+    stubAllRightsResolvable();
+    when(userReferenceDataService.hasRight(any(), any(), any(), any()))
+        .thenAnswer(invocation -> new ResultDto<>(
+            SUBMIT_FORECAST_RIGHT_ID.equals(invocation.getArgument(1))
+                && programId.equals(invocation.getArgument(2))
+                && facilityId.equals(invocation.getArgument(3))));
+
+    permissionService.canView(ForecastingRights.SUPERVISION, ForecastingRights.MANAGE,
+        programId, facilityId);
+  }
+
+  @Test(expected = PermissionMessageException.class)
+  public void shouldDenyViewingForecastWithBuqRightsOnly() {
+    stubAllRightsResolvable();
+    when(userReferenceDataService.hasRight(any(), any(), any(), any()))
+        .thenAnswer(invocation -> new ResultDto<>(
+            APPROVE_BUQ_RIGHT_ID.equals(invocation.getArgument(1))
+                || MANAGE_BUQ_RIGHT_ID.equals(invocation.getArgument(1))));
+
+    permissionService.canView(ForecastingRights.SUPERVISION, ForecastingRights.MANAGE,
+        programId, facilityId);
+  }
+
   private void stubPermissionStrings(String... permissionStrings) {
     when(authenticationHelper.getCurrentUser()).thenReturn(user);
     when(userReferenceDataService.getPermissionStrings(user.getId()))
@@ -406,6 +464,8 @@ public class PermissionServiceTest {
       right.setId(APPROVE_BUQ_RIGHT_ID);
     } else if (MANAGE_BUQ.equals(name)) {
       right.setId(MANAGE_BUQ_RIGHT_ID);
+    } else if (ForecastingRights.SUBMIT.equals(name)) {
+      right.setId(SUBMIT_FORECAST_RIGHT_ID);
     }
     return right;
   }

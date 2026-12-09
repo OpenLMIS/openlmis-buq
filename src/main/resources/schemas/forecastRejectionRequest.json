@@ -1,0 +1,26 @@
+{
+  "type": "object",
+  "$schema": "http://json-schema.org/draft-04/schema",
+  "title": "ForecastRejectionRequest",
+  "description": "The rejection of a forecast",
+  "properties": {
+    "rejectionReasonIds": {
+      "type": "array",
+      "title": "rejectionReasonIds",
+      "description": "Ids of referencedata rejection reasons; at least one",
+      "items": {
+        "type": "string"
+      }
+    },
+    "generalComments": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "title": "generalComments"
+    }
+  },
+  "required": [
+    "rejectionReasonIds"
+  ]
+}

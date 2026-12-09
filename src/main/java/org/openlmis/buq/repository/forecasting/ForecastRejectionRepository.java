@@ -15,9 +15,14 @@
 
 package org.openlmis.buq.repository.forecasting;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.UUID;
 import org.openlmis.buq.domain.forecasting.ForecastRejection;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface ForecastRejectionRepository extends JpaRepository<ForecastRejection, UUID> {
+
+  List<ForecastRejection> findByStatusChangeIdIn(Collection<UUID> statusChangeIds);
+
 }

@@ -50,6 +50,7 @@ import org.openlmis.buq.exception.PermissionMessageException;
 import org.openlmis.buq.i18n.MessageKeys;
 import org.openlmis.buq.repository.RemarkRepository;
 import org.openlmis.buq.repository.buq.BottomUpQuantificationRepository;
+import org.openlmis.buq.repository.forecasting.ForecastRepository;
 import org.openlmis.buq.repository.forecasting.ForecastingSettingRepository;
 import org.openlmis.buq.repository.forecasting.PopulationSegmentRepository;
 import org.openlmis.buq.repository.forecasting.SupplyRatioRepository;
@@ -57,6 +58,7 @@ import org.openlmis.buq.repository.productgroup.ProductGroupRepository;
 import org.openlmis.buq.repository.sourceoffund.SourceOfFundRepository;
 import org.openlmis.buq.service.buq.BottomUpQuantificationDtoBuilder;
 import org.openlmis.buq.service.buq.BottomUpQuantificationService;
+import org.openlmis.buq.service.forecasting.ForecastService;
 import org.openlmis.buq.service.forecasting.ForecastingSettingService;
 import org.openlmis.buq.service.forecasting.SupplyRatioService;
 import org.openlmis.buq.service.referencedata.ProgramReferenceDataService;
@@ -173,6 +175,12 @@ public abstract class BaseWebIntegrationTest {
 
   @MockBean
   public SupplyRatioService supplyRatioService;
+
+  @MockBean
+  public ForecastService forecastService;
+
+  @MockBean
+  public ForecastRepository forecastRepository;
 
   /**
    * Constructor for test.
@@ -303,12 +311,20 @@ public abstract class BaseWebIntegrationTest {
     doThrow(exception).when(permissionService).hasPermissionForProgram(any(), any());
     doThrow(exception).when(permissionService).hasPermissionForSupervisoryNodes(any(), any());
     doThrow(exception).when(permissionService).getViewableProgramFacilityPairs();
+    doThrow(exception).when(permissionService).canView(any(), any(), any(), any());
+    doThrow(exception).when(permissionService).getViewableProgramFacilityPairs(any(), any());
   }
 
   protected void mockUserHasNoRight(String rightName) {
     doThrow(new PermissionMessageException(
         new Message(MessageKeys.ERROR_NO_FOLLOWING_PERMISSION, rightName)))
         .when(permissionService).hasPermission(rightName);
+  }
+
+  protected void mockUserHasNoRight(String rightName, UUID programId, UUID facilityId) {
+    doThrow(new PermissionMessageException(
+        new Message(MessageKeys.ERROR_NO_FOLLOWING_PERMISSION, rightName)))
+        .when(permissionService).hasPermission(rightName, programId, facilityId);
   }
 
   public static class SaveAnswer<T extends BaseEntity> implements Answer<T> {
