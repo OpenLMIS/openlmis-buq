@@ -26,6 +26,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.openlmis.buq.CurrencyConfig.currencyCode;
 import static org.openlmis.buq.i18n.MessageKeys.ERROR_SOURCES_OF_FUNDS_REQUIRED;
 import static org.openlmis.buq.i18n.MessageKeys.ERROR_SOURCE_OF_FUNDS_FIELD_MUST_BE_NON_NEGATIVE;
 import static org.openlmis.buq.service.buq.BottomUpQuantificationService.APPROVE_BUQ_RIGHT_NAME;
@@ -43,6 +44,8 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import org.apache.commons.lang3.tuple.ImmutablePair;
 import org.apache.commons.lang3.tuple.Pair;
+import org.joda.money.CurrencyUnit;
+import org.joda.money.Money;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -64,6 +67,7 @@ import org.openlmis.buq.builder.UserDtoDataBuilder;
 import org.openlmis.buq.domain.BaseEntity;
 import org.openlmis.buq.domain.buq.BottomUpQuantification;
 import org.openlmis.buq.domain.buq.BottomUpQuantificationLineItem;
+import org.openlmis.buq.domain.buq.BottomUpQuantificationSourceOfFund;
 import org.openlmis.buq.domain.buq.BottomUpQuantificationStatus;
 import org.openlmis.buq.domain.buq.BottomUpQuantificationStatusChange;
 import org.openlmis.buq.domain.buq.Rejection;
@@ -71,6 +75,7 @@ import org.openlmis.buq.dto.BottomUpQuantificationGroupCostsData;
 import org.openlmis.buq.dto.buq.BottomUpQuantificationDto;
 import org.openlmis.buq.dto.buq.BottomUpQuantificationFundingDetailsDto;
 import org.openlmis.buq.dto.buq.BottomUpQuantificationLineItemDto;
+import org.openlmis.buq.dto.buq.BottomUpQuantificationSourceOfFundDto;
 import org.openlmis.buq.dto.buq.RejectionDto;
 import org.openlmis.buq.dto.csv.BottomUpQuantificationLineItemCsv;
 import org.openlmis.buq.dto.referencedata.BasicOrderableDto;
@@ -85,8 +90,10 @@ import org.openlmis.buq.dto.requisition.RequisitionLineItemDataProjection;
 import org.openlmis.buq.exception.ContentNotFoundMessageException;
 import org.openlmis.buq.exception.NotFoundException;
 import org.openlmis.buq.exception.ValidationMessageException;
+import org.openlmis.buq.repository.buq.BottomUpQuantificationFundingDetailsRepository;
 import org.openlmis.buq.repository.buq.BottomUpQuantificationLineItemRepository;
 import org.openlmis.buq.repository.buq.BottomUpQuantificationRepository;
+import org.openlmis.buq.repository.buq.BottomUpQuantificationSourceOfFundRepository;
 import org.openlmis.buq.repository.buq.BottomUpQuantificationStatusChangeRepository;
 import org.openlmis.buq.repository.productgroup.ProductGroupRepository;
 import org.openlmis.buq.service.CsvService;
@@ -159,6 +166,13 @@ public class BottomUpQuantificationServiceTest {
 
   @Mock
   private BottomUpQuantificationLineItemRepository bottomUpQuantificationLineItemRepository;
+
+  @Mock
+  private BottomUpQuantificationFundingDetailsRepository
+      bottomUpQuantificationFundingDetailsRepository;
+
+  @Mock
+  private BottomUpQuantificationSourceOfFundRepository bottomUpQuantificationSourceOfFundRepository;
 
   @Mock
   private PermissionService permissionService;
@@ -309,6 +323,64 @@ public class BottomUpQuantificationServiceTest {
         .when(validator).validateFundingDetails(any(), eq(false));
 
     bottomUpQuantificationService.save(bottomUpQuantificationDto, bottomUpQuantificationId);
+  }
+
+  @Test
+  public void shouldRecalculateFundingTotalsOnSave() {
+    UUID bottomUpQuantificationId = UUID.randomUUID();
+    BottomUpQuantification bottomUpQuantification = buqWithSourcesOfFunds(
+        bottomUpQuantificationId, new ArrayList<>());
+    final BottomUpQuantificationDto bottomUpQuantificationDto = BottomUpQuantificationDto
+        .newInstance(bottomUpQuantification);
+    BottomUpQuantificationFundingDetailsDto fundingDetailsDto =
+        new BottomUpQuantificationFundingDetailsDto();
+    fundingDetailsDto.setTotalProjectedFund(money(999));
+    fundingDetailsDto.setTotalForecastedCost(money(1));
+    fundingDetailsDto.setGap(money(0));
+    fundingDetailsDto.setSourcesOfFunds(Collections.singletonList(
+        BottomUpQuantificationSourceOfFundDto.newInstance(
+            new BottomUpQuantificationSourceOfFundDataBuilder()
+                .withSourceOfFund(null)
+                .withProjectedFund(money(50))
+                .build())));
+    bottomUpQuantificationDto.setFundingDetails(fundingDetailsDto);
+    setLineItemsWithTotalCosts(bottomUpQuantificationDto, money(10), money(10));
+    mockStatusChangeUpdate(bottomUpQuantificationId, bottomUpQuantification,
+        bottomUpQuantificationDto);
+    when(bottomUpQuantificationSourceOfFundRepository.saveAll(any()))
+        .thenAnswer(invocation -> invocation.getArgument(0));
+    when(bottomUpQuantificationFundingDetailsRepository.save(any()))
+        .thenAnswer(invocation -> invocation.getArgument(0));
+
+    BottomUpQuantification result = bottomUpQuantificationService
+        .save(bottomUpQuantificationDto, bottomUpQuantificationId);
+
+    assertEquals(money(50), result.getFundingDetails().getTotalProjectedFund());
+    assertEquals(money(20), result.getFundingDetails().getTotalForecastedCost());
+    assertEquals(money(30), result.getFundingDetails().getGap());
+  }
+
+  @Test
+  public void shouldRecalculateFundingTotalsWhenBodyHasNoFundingDetails() {
+    UUID bottomUpQuantificationId = UUID.randomUUID();
+    BottomUpQuantification bottomUpQuantification = buqWithSourcesOfFunds(
+        bottomUpQuantificationId, new ArrayList<>(Collections.singletonList(
+            new BottomUpQuantificationSourceOfFundDataBuilder()
+                .withProjectedFund(money(50))
+                .build())));
+    BottomUpQuantificationDto bottomUpQuantificationDto = BottomUpQuantificationDto
+        .newInstance(bottomUpQuantification);
+    bottomUpQuantificationDto.setFundingDetails((BottomUpQuantificationFundingDetailsDto) null);
+    setLineItemsWithTotalCosts(bottomUpQuantificationDto, money(10));
+    mockStatusChangeUpdate(bottomUpQuantificationId, bottomUpQuantification,
+        bottomUpQuantificationDto);
+
+    BottomUpQuantification result = bottomUpQuantificationService
+        .save(bottomUpQuantificationDto, bottomUpQuantificationId);
+
+    assertEquals(money(50), result.getFundingDetails().getTotalProjectedFund());
+    assertEquals(money(10), result.getFundingDetails().getTotalForecastedCost());
+    assertEquals(money(40), result.getFundingDetails().getGap());
   }
 
   @Test(expected = ValidationMessageException.class)
@@ -734,6 +806,38 @@ public class BottomUpQuantificationServiceTest {
     assertEquals(0, result.getTotalFacilities());
     assertEquals(0, result.getTotalSubmitted());
     assertEquals(0, result.getPercentageSubmitted());
+  }
+
+  private BottomUpQuantification buqWithSourcesOfFunds(UUID bottomUpQuantificationId,
+      List<BottomUpQuantificationSourceOfFund> sourcesOfFunds) {
+    return new BottomUpQuantificationDataBuilder()
+        .withId(bottomUpQuantificationId)
+        .withBottomUpQuantificationFundingDetails(
+            new BottomUpQuantificationFundingDetailsDataBuilder()
+                .withSourcesOfFunds(sourcesOfFunds)
+                .build())
+        .build();
+  }
+
+  private void setLineItemsWithTotalCosts(BottomUpQuantificationDto bottomUpQuantificationDto,
+      Money... totalCosts) {
+    List<BottomUpQuantificationLineItemDto> lineItems = new ArrayList<>();
+    List<BasicOrderableDto> orderables = new ArrayList<>();
+    for (Money totalCost : totalCosts) {
+      lineItems.add(BottomUpQuantificationLineItemDto.newInstance(
+          new BottomUpQuantificationLineItemDataBuilder()
+              .withRemark(null)
+              .withTotalCost(totalCost)
+              .build()));
+      orderables.add(new BasicOrderableDto());
+    }
+    bottomUpQuantificationDto.setBottomUpQuantificationLineItems(lineItems);
+    when(orderableReferenceDataService.findAll(any(RequestParameters.class)))
+        .thenReturn(orderables);
+  }
+
+  private Money money(Number value) {
+    return Money.of(CurrencyUnit.of(currencyCode), value.doubleValue());
   }
 
   private void mockStatusChangeUpdate(UUID bottomUpQuantificationId,

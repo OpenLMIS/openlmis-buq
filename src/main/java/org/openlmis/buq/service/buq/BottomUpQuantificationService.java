@@ -1030,7 +1030,6 @@ public class BottomUpQuantificationService {
     if (bottomUpQuantificationDto.getFundingDetails() != null) {
       BottomUpQuantificationFundingDetails fundingDetails = bottomUpQuantificationToUpdate
               .getFundingDetails();
-      fundingDetails.updateFrom(bottomUpQuantificationDto.getFundingDetails());
 
       List<BottomUpQuantificationSourceOfFund> updatedSourcesOfFunds = bottomUpQuantificationDto
           .getFundingDetails().getSourcesOfFunds()
@@ -1059,6 +1058,13 @@ public class BottomUpQuantificationService {
     }
 
     bottomUpQuantificationToUpdate.updateFrom(updatedLineItems);
+    BottomUpQuantificationFundingDetails fundingDetailsToUpdate =
+        bottomUpQuantificationToUpdate.getFundingDetails();
+    if (fundingDetailsToUpdate != null) {
+      fundingDetailsToUpdate.recalculateTotals(
+          bottomUpQuantificationToUpdate.getBottomUpQuantificationLineItems());
+      bottomUpQuantificationFundingDetailsRepository.save(fundingDetailsToUpdate);
+    }
     bottomUpQuantificationLineItemRepository
             .saveAll(bottomUpQuantificationToUpdate.getBottomUpQuantificationLineItems());
     return bottomUpQuantificationToUpdate;

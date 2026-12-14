@@ -15,6 +15,8 @@
 
 package org.openlmis.buq.domain.buq;
 
+import static org.openlmis.buq.CurrencyConfig.currencyCode;
+
 import java.util.List;
 import java.util.UUID;
 import javax.persistence.CascadeType;
@@ -30,6 +32,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
 import org.hibernate.annotations.Type;
+import org.joda.money.CurrencyUnit;
 import org.joda.money.Money;
 import org.openlmis.buq.domain.BaseEntity;
 import org.openlmis.buq.dto.buq.BottomUpQuantificationSourceOfFundDto;
@@ -73,14 +76,32 @@ public class BottomUpQuantificationFundingDetails extends BaseEntity {
   }
 
   /**
-   * Copy values of attributes into new or updated BottomUpQuantificationFundingDetails.
+   * Sets the totals from the sources of funds and the given line items: the total projected fund
+   * is the sum of the projected funds, the total forecasted cost the sum of the line items' total
+   * costs, and the gap the first minus the second. A missing amount counts as zero.
    *
-   * @param importer Importer object with new values.
+   * @param lineItems the line items of the bottom-up quantification.
    */
-  public void updateFrom(Importer importer) {
-    this.totalProjectedFund = importer.getTotalProjectedFund();
-    this.totalForecastedCost = importer.getTotalForecastedCost();
-    this.gap = importer.getGap();
+  public void recalculateTotals(List<BottomUpQuantificationLineItem> lineItems) {
+    Money projectedFund = Money.zero(CurrencyUnit.of(currencyCode));
+    if (sourcesOfFunds != null) {
+      for (BottomUpQuantificationSourceOfFund sourceOfFunds : sourcesOfFunds) {
+        if (sourceOfFunds.getProjectedFund() != null) {
+          projectedFund = projectedFund.plus(sourceOfFunds.getProjectedFund());
+        }
+      }
+    }
+    Money forecastedCost = Money.zero(CurrencyUnit.of(currencyCode));
+    if (lineItems != null) {
+      for (BottomUpQuantificationLineItem lineItem : lineItems) {
+        if (lineItem.getTotalCost() != null) {
+          forecastedCost = forecastedCost.plus(lineItem.getTotalCost());
+        }
+      }
+    }
+    this.totalProjectedFund = projectedFund;
+    this.totalForecastedCost = forecastedCost;
+    this.gap = projectedFund.minus(forecastedCost);
   }
 
   /**
