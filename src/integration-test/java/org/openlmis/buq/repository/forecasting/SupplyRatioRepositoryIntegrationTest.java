@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
@@ -56,6 +57,20 @@ public class SupplyRatioRepositoryIntegrationTest extends
   @Override
   public SupplyRatio generateInstance() {
     return new SupplyRatioDataBuilder().buildAsNew();
+  }
+
+  @Test
+  public void shouldFindByVaccineOrderableIds() {
+    SupplyRatio first = supplyRatioRepository.save(generateInstance());
+    SupplyRatio second = supplyRatioRepository.save(generateInstance());
+    SupplyRatio other = supplyRatioRepository.saveAndFlush(generateInstance());
+
+    List<SupplyRatio> found = supplyRatioRepository.findByVaccineOrderableIdIn(
+        Arrays.asList(first.getVaccineOrderableId(), second.getVaccineOrderableId()));
+
+    assertThat(found).extracting(SupplyRatio::getId)
+        .containsExactlyInAnyOrder(first.getId(), second.getId())
+        .doesNotContain(other.getId());
   }
 
   @Test(expected = DataIntegrityViolationException.class)

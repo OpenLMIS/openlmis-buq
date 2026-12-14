@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.lang.reflect.Method;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -46,6 +47,20 @@ public class ForecastTest {
 
     assertThat(forecast.getLineItems()).containsExactly(lineItem);
     assertThat(lineItem.getForecast()).isSameAs(forecast);
+  }
+
+  @Test
+  public void shouldReplaceLineItems() {
+    Forecast forecast = new ForecastDataBuilder()
+        .withLineItem(new ForecastLineItemDataBuilder().asSupply().buildAsNew())
+        .withLineItem(new ForecastLineItemDataBuilder().asSupply().buildAsNew())
+        .buildAsNew();
+    ForecastLineItem replacement = new ForecastLineItemDataBuilder().asSupply().buildAsNew();
+
+    forecast.replaceLineItems(Collections.singletonList(replacement));
+
+    assertThat(forecast.getLineItems()).containsExactly(replacement);
+    assertThat(replacement.getForecast()).isSameAs(forecast);
   }
 
   @Test

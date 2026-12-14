@@ -18,6 +18,7 @@ package org.openlmis.buq.builder;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.openlmis.buq.dto.referencedata.FacilityDto;
 import org.openlmis.buq.dto.referencedata.FacilityOperatorDto;
@@ -42,6 +43,7 @@ public class FacilityDtoDataBuilder implements DtoDataBuilder<FacilityDto> {
   private Boolean openLmisAccessible;
   private List<SupportedProgramDto> supportedPrograms;
   private FacilityOperatorDto operator;
+  private Map<String, Object> extraData;
 
   /**
    * Creates builder for creating new instance of {@link FacilityDto}.
@@ -81,6 +83,7 @@ public class FacilityDtoDataBuilder implements DtoDataBuilder<FacilityDto> {
     facility.setOpenLmisAccessible(openLmisAccessible);
     facility.setSupportedPrograms(supportedPrograms);
     facility.setOperator(operator);
+    facility.setExtraData(extraData);
 
     return facility;
   }
@@ -147,6 +150,11 @@ public class FacilityDtoDataBuilder implements DtoDataBuilder<FacilityDto> {
 
   public FacilityDtoDataBuilder withOperator(FacilityOperatorDto operator) {
     this.operator = operator;
+    return this;
+  }
+
+  public FacilityDtoDataBuilder withExtraData(Map<String, Object> extraData) {
+    this.extraData = extraData;
     return this;
   }
 

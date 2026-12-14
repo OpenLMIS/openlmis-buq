@@ -15,6 +15,8 @@
 
 package org.openlmis.buq.repository.forecasting;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.UUID;
 import org.javers.spring.annotation.JaversSpringDataAuditable;
 import org.openlmis.buq.domain.forecasting.SupplyRatio;
@@ -44,5 +46,7 @@ public interface SupplyRatioRepository extends
       + "    )\n",
       nativeQuery = true)
   Page<SupplyRatio> findAllWithoutSnapshots(Pageable pageable);
+
+  List<SupplyRatio> findByVaccineOrderableIdIn(Collection<UUID> vaccineOrderableIds);
 
 }

@@ -16,9 +16,14 @@
 package org.openlmis.buq.repository.forecasting;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
 import javax.persistence.EntityManager;
 import org.junit.Before;
@@ -36,6 +41,10 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.repository.CrudRepository;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @SuppressWarnings("PMD.TooManyMethods")
 public class ForecastRepositoryIntegrationTest extends
@@ -52,6 +61,9 @@ public class ForecastRepositoryIntegrationTest extends
 
   @Autowired
   private JdbcTemplate jdbcTemplate;
+
+  @Autowired
+  private PlatformTransactionManager transactionManager;
 
   private PopulationSegment segment;
 
@@ -121,6 +133,88 @@ public class ForecastRepositoryIntegrationTest extends
         .buildAsNew());
 
     assertThat(forecastRepository.existsById(forecast2.getId())).isTrue();
+  }
+
+  @Test
+  public void shouldFindByFacilityProgramAndYear() {
+    Forecast forecast = forecastRepository.saveAndFlush(generateInstance());
+
+    assertThat(forecastRepository.findByFacilityIdAndProgramIdAndTargetYear(
+        forecast.getFacilityId(), forecast.getProgramId(), forecast.getTargetYear()))
+        .hasValueSatisfying(found -> assertThat(found.getId()).isEqualTo(forecast.getId()));
+  }
+
+  @Test
+  public void shouldNotFindForecastOfAnotherYear() {
+    Forecast forecast = forecastRepository.saveAndFlush(generateInstance());
+
+    assertThat(forecastRepository.findByFacilityIdAndProgramIdAndTargetYear(
+        forecast.getFacilityId(), forecast.getProgramId(), forecast.getTargetYear() + 1))
+        .isEmpty();
+  }
+
+  @Test
+  @Transactional(propagation = Propagation.NOT_SUPPORTED)
+  public void shouldLockFoundForecastUntilTransactionEnds() {
+    UUID id = UUID.randomUUID();
+    UUID facilityId = UUID.randomUUID();
+    UUID programId = UUID.randomUUID();
+    jdbcTemplate.update("INSERT INTO buq.forecasts (id, facilityId, programId, targetYear, "
+        + "status, catchmentPopulation) VALUES (?, ?, ?, 2027, 'DRAFT', 1000)",
+        id, facilityId, programId);
+    ExecutorService otherConnection = Executors.newSingleThreadExecutor();
+
+    try {
+      Throwable lockAttempt = new TransactionTemplate(transactionManager).execute(status -> {
+        forecastRepository.findByFacilityIdAndProgramIdAndTargetYear(facilityId, programId, 2027);
+        return catchThrowable(() -> otherConnection.submit(() -> jdbcTemplate.queryForList(
+            "SELECT id FROM buq.forecasts WHERE id = ? FOR UPDATE NOWAIT", id)).get());
+      });
+
+      assertThat(lockAttempt)
+          .isInstanceOf(ExecutionException.class)
+          .hasStackTraceContaining("could not obtain lock");
+    } finally {
+      otherConnection.shutdown();
+      jdbcTemplate.update("DELETE FROM buq.forecasts WHERE id = ?", id);
+      // without a test transaction, setUp's segment was committed too
+      jdbcTemplate.update("DELETE FROM buq.population_segments WHERE id = ?", segment.getId());
+    }
+  }
+
+  @Test
+  public void shouldReplaceLineItemsWithSameOrderablesWhenFlushedBetween() {
+    UUID orderableId = UUID.randomUUID();
+    UUID id = forecastRepository.saveAndFlush(new ForecastDataBuilder()
+        .withLineItem(supply(orderableId, 10))
+        .buildAsNew()).getId();
+    entityManager.clear();
+    Forecast found = forecastRepository.findById(id).get();
+
+    found.replaceLineItems(Collections.emptyList());
+    forecastRepository.flush();
+    found.replaceLineItems(Collections.singletonList(supply(orderableId, 20)));
+    forecastRepository.saveAndFlush(found);
+    entityManager.clear();
+
+    List<ForecastLineItem> lineItems = forecastRepository.findById(id).get().getLineItems();
+    assertThat(lineItems).hasSize(1);
+    assertThat(lineItems.get(0).getOrderableId()).isEqualTo(orderableId);
+    assertThat(lineItems.get(0).getForecastedAmount()).isEqualTo(20);
+  }
+
+  // Hibernate flushes inserts before orphan deletes, so the new row meets the old one.
+  @Test(expected = DataIntegrityViolationException.class)
+  public void shouldViolateUniqueOrderableWhenReplacedInOneFlush() {
+    UUID orderableId = UUID.randomUUID();
+    UUID id = forecastRepository.saveAndFlush(new ForecastDataBuilder()
+        .withLineItem(supply(orderableId, 10))
+        .buildAsNew()).getId();
+    entityManager.clear();
+    Forecast found = forecastRepository.findById(id).get();
+
+    found.replaceLineItems(Collections.singletonList(supply(orderableId, 20)));
+    forecastRepository.saveAndFlush(found);
   }
 
   @Test(expected = DataIntegrityViolationException.class)
@@ -245,6 +339,14 @@ public class ForecastRepositoryIntegrationTest extends
   private ForecastLineItem vaccineLineItem() {
     return new ForecastLineItemDataBuilder()
         .withPopulationSegment(segment)
+        .buildAsNew();
+  }
+
+  private ForecastLineItem supply(UUID orderableId, int forecastedAmount) {
+    return new ForecastLineItemDataBuilder()
+        .asSupply()
+        .withOrderableId(orderableId)
+        .withForecastedAmount(forecastedAmount)
         .buildAsNew();
   }
 

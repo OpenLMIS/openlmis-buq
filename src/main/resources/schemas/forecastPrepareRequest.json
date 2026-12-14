@@ -1,0 +1,26 @@
+{
+  "type": "object",
+  "$schema": "http://json-schema.org/draft-04/schema",
+  "title": "ForecastPrepareRequest",
+  "description": "The facility, program and target year to prepare a forecast for",
+  "properties": {
+    "facilityId": {
+      "type": "string",
+      "title": "facilityId"
+    },
+    "programId": {
+      "type": "string",
+      "title": "programId"
+    },
+    "targetYear": {
+      "type": "integer",
+      "title": "targetYear",
+      "description": "From 1900 to 2999"
+    },
+    "catchmentPopulation": {
+      "type": "integer",
+      "title": "catchmentPopulation",
+      "description": "Optional, at least 0; the facility's extraData.catchmentPopulation is used when absent"
+    }
+  }
+}

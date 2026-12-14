@@ -17,6 +17,7 @@ package org.openlmis.buq.dto.referencedata;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.Setter;
@@ -35,6 +36,7 @@ public final class FacilityDto extends MinimalFacilityDto {
   private List<SupportedProgramDto> supportedPrograms;
   private FacilityOperatorDto operator;
   private GeographicZoneDto geographicZone;
+  private Map<String, Object> extraData;
 
   public interface Exporter extends MinimalFacilityDto.Exporter {
     void setDescription(String description);

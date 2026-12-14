@@ -57,6 +57,7 @@ import org.openlmis.buq.repository.productgroup.ProductGroupRepository;
 import org.openlmis.buq.repository.sourceoffund.SourceOfFundRepository;
 import org.openlmis.buq.service.buq.BottomUpQuantificationDtoBuilder;
 import org.openlmis.buq.service.buq.BottomUpQuantificationService;
+import org.openlmis.buq.service.forecasting.ForecastService;
 import org.openlmis.buq.service.forecasting.ForecastingSettingService;
 import org.openlmis.buq.service.forecasting.SupplyRatioService;
 import org.openlmis.buq.service.referencedata.ProgramReferenceDataService;
@@ -173,6 +174,9 @@ public abstract class BaseWebIntegrationTest {
 
   @MockBean
   public SupplyRatioService supplyRatioService;
+
+  @MockBean
+  public ForecastService forecastService;
 
   /**
    * Constructor for test.
@@ -309,6 +313,12 @@ public abstract class BaseWebIntegrationTest {
     doThrow(new PermissionMessageException(
         new Message(MessageKeys.ERROR_NO_FOLLOWING_PERMISSION, rightName)))
         .when(permissionService).hasPermission(rightName);
+  }
+
+  protected void mockUserHasNoRight(String rightName, UUID programId, UUID facilityId) {
+    doThrow(new PermissionMessageException(
+        new Message(MessageKeys.ERROR_NO_FOLLOWING_PERMISSION, rightName)))
+        .when(permissionService).hasPermission(rightName, programId, facilityId);
   }
 
   public static class SaveAnswer<T extends BaseEntity> implements Answer<T> {

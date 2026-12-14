@@ -62,6 +62,8 @@ public class GlobalErrorHandling extends AbstractErrorHandling {
         MessageKeys.ERROR_SUPPLY_RATIO_SAME_ORDERABLE);
     CONSTRAINT_MAP.put("forecasting_settings_program_orderable_unique",
         MessageKeys.ERROR_FORECASTING_SETTING_DUPLICATED);
+    CONSTRAINT_MAP.put("forecasts_facility_program_year_unique",
+        MessageKeys.ERROR_FORECAST_DUPLICATED);
   }
 
   @ExceptionHandler(NotFoundException.class)
