@@ -28,6 +28,7 @@ import static org.mockito.BDDMockito.willReturn;
 import static org.mockito.Matchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.openlmis.buq.i18n.MessageKeys.ERROR_SOURCE_OF_FUNDS_FIELD_MUST_BE_NON_NEGATIVE;
 import static org.openlmis.buq.web.buq.BottomUpQuantificationController.BUQ_FORM_CSV_FILENAME;
 import static org.openlmis.buq.web.buq.BottomUpQuantificationController.GEOGRAPHIC_ZONE_ID;
 import static org.openlmis.buq.web.buq.BottomUpQuantificationController.TEXT_CSV_MEDIA_TYPE;
@@ -68,6 +69,7 @@ import org.openlmis.buq.domain.buq.BottomUpQuantification;
 import org.openlmis.buq.dto.BottomUpQuantificationGroupCostsData;
 import org.openlmis.buq.dto.buq.BottomUpQuantificationDto;
 import org.openlmis.buq.dto.referencedata.ProgramDto;
+import org.openlmis.buq.exception.ValidationMessageException;
 import org.openlmis.buq.i18n.MessageKeys;
 import org.openlmis.buq.repository.buq.BottomUpQuantificationSearchParams;
 import org.openlmis.buq.service.role.PermissionService;
@@ -331,6 +333,33 @@ public class BottomUpQuantificationControllerIntegrationTest extends BaseWebInte
   }
 
   @Test
+  public void shouldReturnBadRequestForUpdateWithNegativeFundingAmount() {
+    mockUserHasNoRights();
+    mockUserHasAtLeastOneOfFollowingRights(FORECASTING_RIGHTS,
+        bottomUpQuantification.getProgramId(), bottomUpQuantification.getFacilityId());
+    given(bottomUpQuantificationRepository.findById(bottomUpQuantificationDto.getId()))
+        .willReturn(Optional.of(bottomUpQuantification));
+    given(bottomUpQuantificationService.save(any(BottomUpQuantificationDto.class),
+        eq(bottomUpQuantificationDto.getId())))
+        .willThrow(new ValidationMessageException(
+            ERROR_SOURCE_OF_FUNDS_FIELD_MUST_BE_NON_NEGATIVE, "projectedFund"));
+
+    restAssured
+        .given()
+        .header(HttpHeaders.AUTHORIZATION, getTokenHeader())
+        .header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+        .pathParam(ID, bottomUpQuantificationDto.getId().toString())
+        .body(bottomUpQuantificationDto)
+        .when()
+        .put(ID_URL)
+        .then()
+        .statusCode(HttpStatus.SC_BAD_REQUEST)
+        .body(MESSAGE_KEY, Matchers.is(ERROR_SOURCE_OF_FUNDS_FIELD_MUST_BE_NON_NEGATIVE));
+
+    assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
+  }
+
+  @Test
   public void shouldReturnUnauthorizedForUpdateBuqEndpointIfUserIsNotAuthorized() {
     restAssured
         .given()
@@ -478,6 +507,34 @@ public class BottomUpQuantificationControllerIntegrationTest extends BaseWebInte
             .statusCode(HttpStatus.SC_OK)
             .body(ID, Matchers.is(bottomUpQuantification.getId().toString()))
             .body(STATUS, Matchers.is(bottomUpQuantification.getStatus().toString()));
+
+    assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
+  }
+
+  @Test
+  public void shouldReturnBadRequestForSubmitWithNegativeFundingAmount() {
+    mockUserHasNoRights();
+    mockUserHasRight(PermissionService.CREATE_FORECASTING,
+        bottomUpQuantification.getProgramId(), bottomUpQuantification.getFacilityId());
+    given(bottomUpQuantificationRepository.findById(bottomUpQuantificationDto.getId()))
+        .willReturn(Optional.of(bottomUpQuantification));
+    given(bottomUpQuantificationService
+        .submitBottomUpQuantification(any(BottomUpQuantificationDto.class),
+            eq(bottomUpQuantificationDto.getId())))
+        .willThrow(new ValidationMessageException(
+            ERROR_SOURCE_OF_FUNDS_FIELD_MUST_BE_NON_NEGATIVE, "projectedFund"));
+
+    restAssured
+        .given()
+        .header(HttpHeaders.AUTHORIZATION, getTokenHeader())
+        .header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+        .pathParam(ID, bottomUpQuantificationDto.getId().toString())
+        .body(bottomUpQuantificationDto)
+        .when()
+        .post(SUBMIT_URL)
+        .then()
+        .statusCode(HttpStatus.SC_BAD_REQUEST)
+        .body(MESSAGE_KEY, Matchers.is(ERROR_SOURCE_OF_FUNDS_FIELD_MUST_BE_NON_NEGATIVE));
 
     assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
   }

@@ -23,13 +23,21 @@ import static org.openlmis.buq.i18n.MessageKeys.ERROR_MUST_BE_AUTHORIZED_OR_IN_A
 import static org.openlmis.buq.i18n.MessageKeys.ERROR_MUST_BE_DRAFT_OR_REJECTED_TO_BE_SUBMITTED;
 import static org.openlmis.buq.i18n.MessageKeys.ERROR_MUST_BE_SUBMITTED_OR_REJECTED_TO_BE_AUTHORIZED;
 import static org.openlmis.buq.i18n.MessageKeys.ERROR_PERIOD_FACILITY_PAIR_UNIQUE;
+import static org.openlmis.buq.i18n.MessageKeys.ERROR_SOURCES_OF_FUNDS_REQUIRED;
+import static org.openlmis.buq.i18n.MessageKeys.ERROR_SOURCE_OF_FUNDS_FIELD_MUST_BE_NON_NEGATIVE;
+import static org.openlmis.buq.i18n.MessageKeys.ERROR_SOURCE_OF_FUNDS_FIELD_REQUIRED;
 
 import java.util.Objects;
 import java.util.UUID;
+import org.joda.money.Money;
 import org.openlmis.buq.domain.buq.BottomUpQuantification;
+import org.openlmis.buq.domain.buq.BottomUpQuantificationFundingDetails;
+import org.openlmis.buq.domain.buq.BottomUpQuantificationSourceOfFund;
 import org.openlmis.buq.domain.buq.BottomUpQuantificationStatus;
 import org.openlmis.buq.dto.buq.BottomUpQuantificationDto;
+import org.openlmis.buq.dto.buq.BottomUpQuantificationFundingDetailsDto;
 import org.openlmis.buq.dto.buq.BottomUpQuantificationLineItemDto;
+import org.openlmis.buq.dto.buq.BottomUpQuantificationSourceOfFundDto;
 import org.openlmis.buq.exception.ValidationMessageException;
 import org.openlmis.buq.service.buq.BottomUpQuantificationService;
 import org.openlmis.buq.util.Message;
@@ -49,6 +57,9 @@ public class BottomUpQuantificationValidator extends BaseValidator {
   private static final String PROCESSING_PERIOD_ID_FIELD = "processingPeriodId";
   public static final String REMARK_FIELD = "remark";
   public static final String TOTAL_COST_FIELD = "totalCost";
+  public static final String AMOUNT_USED_IN_LAST_FINANCIAL_YEAR_FIELD =
+      "amountUsedInLastFinancialYear";
+  public static final String PROJECTED_FUND_FIELD = "projectedFund";
 
   private final BottomUpQuantificationService bottomUpQuantificationService;
 
@@ -147,6 +158,64 @@ public class BottomUpQuantificationValidator extends BaseValidator {
     }
   }
 
+  /**
+   * Validates the amounts of the sources of funds: none may be negative, and when amountsRequired
+   * is set, none may be missing.
+   *
+   * @param fundingDetails  The funding details to be validated; null passes.
+   * @param amountsRequired Whether a missing amount is rejected.
+   * @throws ValidationMessageException If an amount is negative, or missing when required.
+   */
+  public void validateFundingDetails(BottomUpQuantificationFundingDetailsDto fundingDetails,
+      boolean amountsRequired) {
+    if (fundingDetails == null) {
+      return;
+    }
+    for (BottomUpQuantificationSourceOfFundDto sourceOfFunds :
+        fundingDetails.getSourcesOfFunds()) {
+      validateFundingAmount(sourceOfFunds.getAmountUsedInLastFinancialYear(),
+          AMOUNT_USED_IN_LAST_FINANCIAL_YEAR_FIELD, amountsRequired);
+      validateFundingAmount(sourceOfFunds.getProjectedFund(), PROJECTED_FUND_FIELD,
+          amountsRequired);
+    }
+  }
+
+  /**
+   * Validates that a bottom-up quantification has at least one source of funds.
+   *
+   * @param bottomUpQuantification The bottom-up quantification, as it is after the update.
+   * @throws ValidationMessageException If it has no source of funds.
+   */
+  public void validateHasSourcesOfFunds(BottomUpQuantification bottomUpQuantification) {
+    BottomUpQuantificationFundingDetails fundingDetails =
+        bottomUpQuantification.getFundingDetails();
+    if (fundingDetails == null || fundingDetails.getSourcesOfFunds() == null
+        || fundingDetails.getSourcesOfFunds().isEmpty()) {
+      throw new ValidationMessageException(ERROR_SOURCES_OF_FUNDS_REQUIRED);
+    }
+  }
+
+  /**
+   * Validates the amounts of the sources of funds a bottom-up quantification holds after the
+   * update, which may come from an earlier save rather than from the request: none may be missing
+   * or negative.
+   *
+   * @param bottomUpQuantification The bottom-up quantification, as it is after the update.
+   * @throws ValidationMessageException If an amount is missing or negative.
+   */
+  public void validateStoredFundingAmounts(BottomUpQuantification bottomUpQuantification) {
+    BottomUpQuantificationFundingDetails fundingDetails =
+        bottomUpQuantification.getFundingDetails();
+    if (fundingDetails == null || fundingDetails.getSourcesOfFunds() == null) {
+      return;
+    }
+    for (BottomUpQuantificationSourceOfFund sourceOfFunds : fundingDetails.getSourcesOfFunds()) {
+      validateFundingAmount(sourceOfFunds.getAmountUsedInLastFinancialYear(),
+          AMOUNT_USED_IN_LAST_FINANCIAL_YEAR_FIELD, true);
+      validateFundingAmount(sourceOfFunds.getProjectedFund(), PROJECTED_FUND_FIELD, true);
+    }
+  }
+
   private void validatePeriod(Object target, Errors errors) {
     BottomUpQuantification bottomUpQuantification = (BottomUpQuantification) target;
     if (bottomUpQuantificationService
@@ -158,6 +227,7 @@ public class BottomUpQuantificationValidator extends BaseValidator {
   }
 
   private void validateCanChangeStatus(BottomUpQuantificationDto target) {
+    validateFundingDetails(target.getFundingDetails(), true);
     if (target.getBottomUpQuantificationLineItems().isEmpty()) {
       return;
     }
@@ -184,6 +254,16 @@ public class BottomUpQuantificationValidator extends BaseValidator {
       rejectIfNull(target.getRemark(), ERROR_LINE_ITEM_REMARK_REQUIRED, REMARK_FIELD);
     }
 
+  }
+
+  private void validateFundingAmount(Money amount, String fieldName, boolean required) {
+    if (required) {
+      rejectIfNull(amount, ERROR_SOURCE_OF_FUNDS_FIELD_REQUIRED, fieldName);
+    }
+    if (amount != null && amount.isNegative()) {
+      throw new ValidationMessageException(ERROR_SOURCE_OF_FUNDS_FIELD_MUST_BE_NON_NEGATIVE,
+          fieldName);
+    }
   }
 
   private void rejectIfNullOrNegative(Integer value, String fieldName) {

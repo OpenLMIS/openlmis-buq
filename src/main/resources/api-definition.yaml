@@ -275,7 +275,9 @@ resourceTypes:
         is: [ secured ]
         description: "Update existing bottom-up quantification. Do not change invariants – id, createdDate, facilityId, 
 +        programId, processingPeriodId, such attempts will be ignored. An attempt to change the status will also be ignored 
-+        because it is only possible through specific endpoints."
++        because it is only possible through specific endpoints. The totalProjectedFund, totalForecastedCost and gap of 
++        fundingDetails are computed by the server from the sources of funds and the line items; values sent for them are 
++        ignored."
         body:
           application/json:
             schema: bottomUpQuantification
@@ -291,7 +293,7 @@ resourceTypes:
             description: The request's body is invalid
             body:
               application/json:
-                schema: localizedMessageMap
+                schema: localizedErrorResponse
           401:
             headers:
               Keep-Alive:
@@ -424,7 +426,7 @@ resourceTypes:
               description: The request's body is invalid
               body:
                 application/json:
-                  schema: localizedMessageMap
+                  schema: localizedErrorResponse
             401:
               headers:
                 Keep-Alive:
@@ -471,7 +473,7 @@ resourceTypes:
               description: The request's body is invalid
               body:
                 application/json:
-                  schema: localizedMessageMap
+                  schema: localizedErrorResponse
             401:
               headers:
                 Keep-Alive:
@@ -515,7 +517,7 @@ resourceTypes:
               description: The request's body is invalid
               body:
                 application/json:
-                  schema: localizedMessageMap
+                  schema: localizedErrorResponse
             401:
               headers:
                 Keep-Alive:
@@ -562,7 +564,7 @@ resourceTypes:
               description: The request's body is invalid
               body:
                 application/json:
-                  schema: localizedMessageMap
+                  schema: localizedErrorResponse
             401:
               headers:
                 Keep-Alive:
@@ -605,6 +607,11 @@ resourceTypes:
               body:
                 application/json:
                   schema: bottomUpQuantification
+            400:
+              description: The request's body is invalid
+              body:
+                application/json:
+                  schema: localizedErrorResponse
             403:
               headers:
                 Keep-Alive:
