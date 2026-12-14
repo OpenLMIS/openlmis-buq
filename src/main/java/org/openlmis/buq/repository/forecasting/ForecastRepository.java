@@ -21,16 +21,18 @@ import javax.persistence.LockModeType;
 import org.javers.spring.annotation.JaversSpringDataAuditable;
 import org.openlmis.buq.domain.forecasting.Forecast;
 import org.openlmis.buq.repository.BaseAuditableRepository;
+import org.openlmis.buq.repository.forecasting.custom.ForecastRepositoryCustom;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.PagingAndSortingRepository;
+import org.springframework.data.repository.query.Param;
 
 @JaversSpringDataAuditable
 public interface ForecastRepository extends
     PagingAndSortingRepository<Forecast, UUID>,
-    BaseAuditableRepository<Forecast, UUID> {
+    BaseAuditableRepository<Forecast, UUID>, ForecastRepositoryCustom {
 
   /**
    * Finds the forecast and locks its row until the transaction ends, so two prepares of one
@@ -39,6 +41,15 @@ public interface ForecastRepository extends
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   Optional<Forecast> findByFacilityIdAndProgramIdAndTargetYear(UUID facilityId, UUID programId,
       Integer targetYear);
+
+  /**
+   * Finds the forecast and locks its row until the transaction ends, so that two status changes
+   * of one forecast run one after the other. Load the forecast through this finder before any
+   * other read in the transaction: a later query returns the already loaded instance unchanged.
+   */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("SELECT f FROM Forecast f WHERE f.id = :id")
+  Optional<Forecast> findLockedById(@Param("id") UUID id);
 
   @Query(value = "SELECT\n"
       + "    f.*\n"
