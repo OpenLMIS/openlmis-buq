@@ -21,6 +21,7 @@ import static org.hamcrest.Matchers.hasProperty;
 import static org.hamcrest.Matchers.hasSize;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThat;
+import static org.junit.Assert.assertTrue;
 
 import com.google.common.collect.Sets;
 import java.util.Collections;
@@ -183,6 +184,22 @@ public class BottomUpQuantificationRepositoryIntegrationTest extends
   }
 
   @Test
+  public void shouldTakeEveryPackFieldFromLatestVersion() {
+    createRequisitionTables();
+    UUID orderable = UUID.randomUUID();
+    insertOrderableVersion(orderable, 2, 20, 1, true);
+    insertOrderableVersion(orderable, 1, 10, 5, false);
+    insertApprovedLineItem(julyPeriod, orderable, 1, 100);
+
+    List<RequisitionLineItemDataProjection> rows = getRequisitionLineItemsData();
+
+    assertThat(rows, hasSize(1));
+    assertEquals(Integer.valueOf(20), rows.get(0).getNetContent());
+    assertEquals(Integer.valueOf(1), rows.get(0).getPackRoundingThreshold());
+    assertTrue(rows.get(0).getRoundToZero());
+  }
+
+  @Test
   public void shouldCountConsumptionOnceWhenVersionsSharePackFields() {
     createRequisitionTables();
     UUID orderable = UUID.randomUUID();
@@ -252,23 +269,32 @@ public class BottomUpQuantificationRepositoryIntegrationTest extends
     executeNative("CREATE TABLE IF NOT EXISTS requisition.requisition_line_items"
         + " (id uuid PRIMARY KEY, requisitionid uuid NOT NULL, orderableid uuid NOT NULL,"
         + " orderableversionnumber bigint NOT NULL, adjustedconsumption integer)");
-    executeNative("INSERT INTO referencedata.processing_periods VALUES"
+    executeNative("INSERT INTO referencedata.processing_periods (id, startdate, enddate) VALUES"
         + " (?1, DATE '2016-07-01', DATE '2017-06-30'),"
         + " (?2, DATE '2016-07-01', DATE '2016-07-31'),"
         + " (?3, DATE '2016-08-01', DATE '2016-08-31')", buqPeriod, julyPeriod, augustPeriod);
   }
 
   private void insertOrderableVersion(UUID orderableId, long versionNumber, long netContent) {
-    executeNative("INSERT INTO referencedata.orderables VALUES (?1, ?2, ?3, 5, false)",
-        orderableId, versionNumber, netContent);
+    insertOrderableVersion(orderableId, versionNumber, netContent, 5, false);
+  }
+
+  private void insertOrderableVersion(UUID orderableId, long versionNumber, long netContent,
+      long packRoundingThreshold, boolean roundToZero) {
+    executeNative("INSERT INTO referencedata.orderables (id, versionnumber, netcontent,"
+        + " packroundingthreshold, roundtozero) VALUES (?1, ?2, ?3, ?4, ?5)",
+        orderableId, versionNumber, netContent, packRoundingThreshold, roundToZero);
   }
 
   private void insertApprovedLineItem(UUID periodId, UUID orderableId, long versionNumber,
       int consumption) {
     UUID requisitionId = UUID.randomUUID();
-    executeNative("INSERT INTO requisition.requisitions VALUES (?1, ?2, ?3, 'APPROVED', false)",
+    executeNative("INSERT INTO requisition.requisitions (id, facilityid, processingperiodid,"
+        + " status, emergency) VALUES (?1, ?2, ?3, 'APPROVED', false)",
         requisitionId, facility, periodId);
-    executeNative("INSERT INTO requisition.requisition_line_items VALUES (?1, ?2, ?3, ?4, ?5)",
+    executeNative("INSERT INTO requisition.requisition_line_items (id, requisitionid,"
+        + " orderableid, orderableversionnumber, adjustedconsumption)"
+        + " VALUES (?1, ?2, ?3, ?4, ?5)",
         UUID.randomUUID(), requisitionId, orderableId, versionNumber, consumption);
   }
 
