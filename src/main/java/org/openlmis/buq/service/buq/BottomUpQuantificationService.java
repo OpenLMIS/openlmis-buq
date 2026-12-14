@@ -295,6 +295,7 @@ public class BottomUpQuantificationService {
     BottomUpQuantification updatedBottomUpQuantification =
         updateBottomUpQuantification(bottomUpQuantificationImporter, bottomUpQuantificationId);
     validator.validateHasSourcesOfFunds(updatedBottomUpQuantification);
+    validator.validateStoredFundingAmounts(updatedBottomUpQuantification);
     updatedBottomUpQuantification.setStatus(BottomUpQuantificationStatus.AUTHORIZED);
     addNewStatusChange(updatedBottomUpQuantification);
     assignInitialSupervisoryNode(updatedBottomUpQuantification);
@@ -350,6 +351,7 @@ public class BottomUpQuantificationService {
 
     BottomUpQuantification bottomUpQuantification = save(bottomUpQuantificationDto, id);
     validator.validateHasSourcesOfFunds(bottomUpQuantification);
+    validator.validateStoredFundingAmounts(bottomUpQuantification);
     bottomUpQuantification.setStatus(BottomUpQuantificationStatus.SUBMITTED);
     addNewStatusChange(bottomUpQuantification);
 
@@ -431,6 +433,7 @@ public class BottomUpQuantificationService {
 
     BottomUpQuantification updatedBottomUpQuantification =
         updateBottomUpQuantification(bottomUpQuantificationImporter, bottomUpQuantificationId);
+    validator.validateStoredFundingAmounts(updatedBottomUpQuantification);
 
     UserDto user = authenticationHelper.getCurrentUser();
 

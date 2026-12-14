@@ -30,6 +30,7 @@ import static org.openlmis.buq.CurrencyConfig.currencyCode;
 import static org.openlmis.buq.i18n.MessageKeys.ERROR_SOURCES_OF_FUNDS_REQUIRED;
 import static org.openlmis.buq.i18n.MessageKeys.ERROR_SOURCE_OF_FUNDS_FIELD_MUST_BE_NON_NEGATIVE;
 import static org.openlmis.buq.service.buq.BottomUpQuantificationService.APPROVE_BUQ_RIGHT_NAME;
+import static org.openlmis.buq.validate.BottomUpQuantificationValidator.PROJECTED_FUND_FIELD;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -319,7 +320,7 @@ public class BottomUpQuantificationServiceTest {
     bottomUpQuantification.setBottomUpQuantificationLineItems(new ArrayList<>());
     mockUpdateBottomUpQuantification(bottomUpQuantificationId, bottomUpQuantification);
     doThrow(new ValidationMessageException(ERROR_SOURCE_OF_FUNDS_FIELD_MUST_BE_NON_NEGATIVE,
-        "projectedFund"))
+        PROJECTED_FUND_FIELD))
         .when(validator).validateFundingDetails(any(), eq(false));
 
     bottomUpQuantificationService.save(bottomUpQuantificationDto, bottomUpQuantificationId);
@@ -559,6 +560,56 @@ public class BottomUpQuantificationServiceTest {
     bottomUpQuantificationService.authorize(bottomUpQuantificationDto, bottomUpQuantificationId);
   }
 
+  @Test(expected = ValidationMessageException.class)
+  public void shouldCheckStoredFundingAmountsOnSubmit() {
+    UUID bottomUpQuantificationId = UUID.randomUUID();
+    BottomUpQuantification bottomUpQuantification = new BottomUpQuantificationDataBuilder()
+        .withId(bottomUpQuantificationId).build();
+    BottomUpQuantificationDto bottomUpQuantificationDto = BottomUpQuantificationDto
+        .newInstance(bottomUpQuantification);
+    mockStatusChangeUpdate(bottomUpQuantificationId, bottomUpQuantification,
+        bottomUpQuantificationDto);
+    doThrow(new ValidationMessageException(ERROR_SOURCE_OF_FUNDS_FIELD_MUST_BE_NON_NEGATIVE,
+        PROJECTED_FUND_FIELD))
+        .when(validator).validateStoredFundingAmounts(bottomUpQuantification);
+
+    bottomUpQuantificationService
+        .submitBottomUpQuantification(bottomUpQuantificationDto, bottomUpQuantificationId);
+  }
+
+  @Test(expected = ValidationMessageException.class)
+  public void shouldCheckStoredFundingAmountsOnAuthorize() {
+    UUID bottomUpQuantificationId = UUID.randomUUID();
+    BottomUpQuantification bottomUpQuantification = new BottomUpQuantificationDataBuilder()
+        .withId(bottomUpQuantificationId).build();
+    BottomUpQuantificationDto bottomUpQuantificationDto = BottomUpQuantificationDto
+        .newInstance(bottomUpQuantification);
+    mockStatusChangeUpdate(bottomUpQuantificationId, bottomUpQuantification,
+        bottomUpQuantificationDto);
+    doThrow(new ValidationMessageException(ERROR_SOURCE_OF_FUNDS_FIELD_MUST_BE_NON_NEGATIVE,
+        PROJECTED_FUND_FIELD))
+        .when(validator).validateStoredFundingAmounts(bottomUpQuantification);
+
+    bottomUpQuantificationService.authorize(bottomUpQuantificationDto, bottomUpQuantificationId);
+  }
+
+  @Test(expected = ValidationMessageException.class)
+  public void shouldCheckStoredFundingAmountsOnApprove() {
+    UUID bottomUpQuantificationId = UUID.randomUUID();
+    BottomUpQuantification bottomUpQuantification = new BottomUpQuantificationDataBuilder()
+        .withId(bottomUpQuantificationId).build();
+    final BottomUpQuantificationDto bottomUpQuantificationDto = BottomUpQuantificationDto
+        .newInstance(bottomUpQuantification);
+    mockUpdateBottomUpQuantification(bottomUpQuantificationId, bottomUpQuantification);
+    when(bottomUpQuantificationLineItemRepository.saveAll(any()))
+        .thenReturn(new ArrayList<>());
+    doThrow(new ValidationMessageException(ERROR_SOURCE_OF_FUNDS_FIELD_MUST_BE_NON_NEGATIVE,
+        PROJECTED_FUND_FIELD))
+        .when(validator).validateStoredFundingAmounts(bottomUpQuantification);
+
+    bottomUpQuantificationService.approve(bottomUpQuantificationDto, bottomUpQuantificationId);
+  }
+
   @Test
   public void shouldCheckSourcesOfFundsAgainstStoredBuqOnSubmit() {
     UUID bottomUpQuantificationId = UUID.randomUUID();
@@ -753,6 +804,7 @@ public class BottomUpQuantificationServiceTest {
     assertEquals(BottomUpQuantificationStatus.APPROVED,
         resultStatusChanges.get(resultStatusChanges.size() - 1).getStatus());
     assertEquals(BottomUpQuantificationStatus.APPROVED, result.getStatus());
+    verify(validator, never()).validateHasSourcesOfFunds(any());
   }
 
   @Test(expected = ValidationMessageException.class)

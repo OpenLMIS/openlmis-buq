@@ -490,6 +490,31 @@ public class BottomUpQuantificationValidatorTest {
         new BottomUpQuantificationSourceOfFundDataBuilder().build())));
   }
 
+  @Test(expected = ValidationMessageException.class)
+  public void shouldRejectStoredSourceOfFundsWithMissingProjectedFund() {
+    validator.validateStoredFundingAmounts(buqWithSourcesOfFunds(Collections.singletonList(
+        new BottomUpQuantificationSourceOfFundDataBuilder().withProjectedFund(null).build())));
+  }
+
+  @Test(expected = ValidationMessageException.class)
+  public void shouldRejectStoredNegativeAmountUsedInLastFinancialYear() {
+    validator.validateStoredFundingAmounts(buqWithSourcesOfFunds(Collections.singletonList(
+        new BottomUpQuantificationSourceOfFundDataBuilder()
+            .withAmountUsedInLastFinancialYear(money(-100))
+            .build())));
+  }
+
+  @Test
+  public void shouldAcceptStoredValidFundingAmounts() {
+    validator.validateStoredFundingAmounts(buqWithSourcesOfFunds(Collections.singletonList(
+        new BottomUpQuantificationSourceOfFundDataBuilder().build())));
+  }
+
+  @Test
+  public void shouldAcceptBuqWithoutStoredFundingDetailsForAmountCheck() {
+    validator.validateStoredFundingAmounts(new BottomUpQuantificationDataBuilder().build());
+  }
+
   private BottomUpQuantification buqWithSourcesOfFunds(
       List<BottomUpQuantificationSourceOfFund> sourcesOfFunds) {
     return new BottomUpQuantificationDataBuilder()

@@ -32,6 +32,7 @@ import java.util.UUID;
 import org.joda.money.Money;
 import org.openlmis.buq.domain.buq.BottomUpQuantification;
 import org.openlmis.buq.domain.buq.BottomUpQuantificationFundingDetails;
+import org.openlmis.buq.domain.buq.BottomUpQuantificationSourceOfFund;
 import org.openlmis.buq.domain.buq.BottomUpQuantificationStatus;
 import org.openlmis.buq.dto.buq.BottomUpQuantificationDto;
 import org.openlmis.buq.dto.buq.BottomUpQuantificationFundingDetailsDto;
@@ -191,6 +192,27 @@ public class BottomUpQuantificationValidator extends BaseValidator {
     if (fundingDetails == null || fundingDetails.getSourcesOfFunds() == null
         || fundingDetails.getSourcesOfFunds().isEmpty()) {
       throw new ValidationMessageException(ERROR_SOURCES_OF_FUNDS_REQUIRED);
+    }
+  }
+
+  /**
+   * Validates the amounts of the sources of funds a bottom-up quantification holds after the
+   * update, which may come from an earlier save rather than from the request: none may be missing
+   * or negative.
+   *
+   * @param bottomUpQuantification The bottom-up quantification, as it is after the update.
+   * @throws ValidationMessageException If an amount is missing or negative.
+   */
+  public void validateStoredFundingAmounts(BottomUpQuantification bottomUpQuantification) {
+    BottomUpQuantificationFundingDetails fundingDetails =
+        bottomUpQuantification.getFundingDetails();
+    if (fundingDetails == null || fundingDetails.getSourcesOfFunds() == null) {
+      return;
+    }
+    for (BottomUpQuantificationSourceOfFund sourceOfFunds : fundingDetails.getSourcesOfFunds()) {
+      validateFundingAmount(sourceOfFunds.getAmountUsedInLastFinancialYear(),
+          AMOUNT_USED_IN_LAST_FINANCIAL_YEAR_FIELD, true);
+      validateFundingAmount(sourceOfFunds.getProjectedFund(), PROJECTED_FUND_FIELD, true);
     }
   }
 
