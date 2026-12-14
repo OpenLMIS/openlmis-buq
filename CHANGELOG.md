@@ -18,6 +18,9 @@ Improvements:
   * Roles that worked only because of the missing scope now get HTTP 403. Check BUQ role assignments (program, home facility, supervisory node) before upgrading. MANAGE_BUQ is unchanged.
   * The API definition now declares the 403 responses, the `/forApproval` endpoint, the `id` query parameter and array response of `/finalApprove`, the rejection body of `/reject`, and the `facility` query parameter of the search endpoint.
 
+Bug fixes:
+* [OLMIS-8484](https://openlmis.atlassian.net/browse/OLMIS-8484): Preparing a bottom-up quantification counts each requisition line once and takes the pack fields from the product's latest version. Since 1.0.0 it counted a line once per version of its product. A product whose versions differ in net content, pack rounding threshold or round to zero got two line items, and saving the bottom-up quantification failed with 404 "Orderable not found". Otherwise the product's annual adjusted consumption was multiplied by its number of versions. A draft with duplicate lines has to be deleted and prepared again; consumption already submitted is not corrected.
+
 1.2.1 / 2026-10-16
 ==================
 
