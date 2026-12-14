@@ -15,22 +15,34 @@
 
 package org.openlmis.buq.validate;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.fail;
 import static org.mockito.Mockito.when;
+import static org.openlmis.buq.CurrencyConfig.currencyCode;
+import static org.openlmis.buq.i18n.MessageKeys.ERROR_SOURCE_OF_FUNDS_FIELD_MUST_BE_NON_NEGATIVE;
 
 import java.util.Collections;
+import java.util.List;
 import java.util.UUID;
+import org.joda.money.CurrencyUnit;
+import org.joda.money.Money;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnitRunner;
 import org.openlmis.buq.builder.BottomUpQuantificationDataBuilder;
+import org.openlmis.buq.builder.BottomUpQuantificationFundingDetailsDataBuilder;
 import org.openlmis.buq.builder.BottomUpQuantificationLineItemDataBuilder;
+import org.openlmis.buq.builder.BottomUpQuantificationSourceOfFundDataBuilder;
 import org.openlmis.buq.domain.buq.BottomUpQuantification;
 import org.openlmis.buq.domain.buq.BottomUpQuantificationLineItem;
+import org.openlmis.buq.domain.buq.BottomUpQuantificationSourceOfFund;
 import org.openlmis.buq.domain.buq.BottomUpQuantificationStatus;
 import org.openlmis.buq.dto.buq.BottomUpQuantificationDto;
+import org.openlmis.buq.dto.buq.BottomUpQuantificationFundingDetailsDto;
 import org.openlmis.buq.dto.buq.BottomUpQuantificationLineItemDto;
+import org.openlmis.buq.dto.buq.BottomUpQuantificationSourceOfFundDto;
 import org.openlmis.buq.exception.ValidationMessageException;
 import org.openlmis.buq.service.buq.BottomUpQuantificationService;
 
@@ -383,6 +395,137 @@ public class BottomUpQuantificationValidatorTest {
         .singletonList(BottomUpQuantificationLineItemDto.newInstance(lineItem)));
 
     validator.validateCanBeAuthorized(targetDto, targetId);
+  }
+
+  @Test(expected = ValidationMessageException.class)
+  public void shouldRejectNegativeAmountUsedInLastFinancialYearOnSave() {
+    validator.validateFundingDetails(fundingDetails(money(-100), money(50)), false);
+  }
+
+  @Test(expected = ValidationMessageException.class)
+  public void shouldRejectNegativeProjectedFundOnSave() {
+    validator.validateFundingDetails(fundingDetails(money(100), money(-50)), false);
+  }
+
+  @Test(expected = ValidationMessageException.class)
+  public void shouldRejectProjectedFundOfMinusFiftyCents() {
+    validator.validateFundingDetails(fundingDetails(money(100), money(-0.5)), false);
+  }
+
+  @Test
+  public void shouldAcceptMissingAmountsOnSave() {
+    validator.validateFundingDetails(fundingDetails(null, null), false);
+  }
+
+  @Test
+  public void shouldAcceptZeroAmounts() {
+    validator.validateFundingDetails(fundingDetails(money(0), money(0)), true);
+  }
+
+  @Test
+  public void shouldAcceptNullFundingDetails() {
+    validator.validateFundingDetails(null, true);
+  }
+
+  @Test
+  public void shouldNameTheFieldInNegativeFundingMessage() {
+    try {
+      validator.validateFundingDetails(fundingDetails(money(100), money(-50)), false);
+      fail("Expected ValidationMessageException");
+    } catch (ValidationMessageException ex) {
+      assertEquals(ERROR_SOURCE_OF_FUNDS_FIELD_MUST_BE_NON_NEGATIVE + ": projectedFund",
+          ex.getMessage());
+    }
+  }
+
+  @Test(expected = ValidationMessageException.class)
+  public void shouldRejectMissingProjectedFundForSubmission() {
+    UUID targetId = UUID.randomUUID();
+    BottomUpQuantificationDto targetDto = dtoWithoutLineItems(targetId,
+        BottomUpQuantificationStatus.DRAFT, fundingDetails(money(100), null));
+
+    validator.validateCanBeSubmitted(targetDto, targetId);
+  }
+
+  @Test(expected = ValidationMessageException.class)
+  public void shouldRejectNegativeFundingForSubmissionWithoutLineItems() {
+    UUID targetId = UUID.randomUUID();
+    BottomUpQuantificationDto targetDto = dtoWithoutLineItems(targetId,
+        BottomUpQuantificationStatus.DRAFT, fundingDetails(money(100), money(-50)));
+
+    validator.validateCanBeSubmitted(targetDto, targetId);
+  }
+
+  @Test(expected = ValidationMessageException.class)
+  public void shouldRejectNegativeFundingForAuthorization() {
+    UUID targetId = UUID.randomUUID();
+    BottomUpQuantificationDto targetDto = dtoWithoutLineItems(targetId,
+        BottomUpQuantificationStatus.SUBMITTED, fundingDetails(money(100), money(-50)));
+
+    validator.validateCanBeAuthorized(targetDto, targetId);
+  }
+
+  @Test(expected = ValidationMessageException.class)
+  public void shouldRejectNegativeFundingForApproval() {
+    UUID targetId = UUID.randomUUID();
+    BottomUpQuantificationDto targetDto = dtoWithoutLineItems(targetId,
+        BottomUpQuantificationStatus.AUTHORIZED, fundingDetails(money(100), money(-50)));
+
+    validator.validateCanBeApproved(targetDto, targetId);
+  }
+
+  @Test(expected = ValidationMessageException.class)
+  public void shouldRejectBuqWithoutFundingDetails() {
+    validator.validateHasSourcesOfFunds(new BottomUpQuantificationDataBuilder().build());
+  }
+
+  @Test(expected = ValidationMessageException.class)
+  public void shouldRejectBuqWithNoSourcesOfFunds() {
+    validator.validateHasSourcesOfFunds(buqWithSourcesOfFunds(Collections.emptyList()));
+  }
+
+  @Test
+  public void shouldAcceptBuqWithOneSourceOfFunds() {
+    validator.validateHasSourcesOfFunds(buqWithSourcesOfFunds(Collections.singletonList(
+        new BottomUpQuantificationSourceOfFundDataBuilder().build())));
+  }
+
+  private BottomUpQuantification buqWithSourcesOfFunds(
+      List<BottomUpQuantificationSourceOfFund> sourcesOfFunds) {
+    return new BottomUpQuantificationDataBuilder()
+        .withBottomUpQuantificationFundingDetails(
+            new BottomUpQuantificationFundingDetailsDataBuilder()
+                .withSourcesOfFunds(sourcesOfFunds)
+                .build())
+        .build();
+  }
+
+  private BottomUpQuantificationDto dtoWithoutLineItems(UUID targetId,
+      BottomUpQuantificationStatus status, BottomUpQuantificationFundingDetailsDto funding) {
+    BottomUpQuantification target = new BottomUpQuantificationDataBuilder()
+        .withStatus(status)
+        .build();
+    when(quantificationService.findBottomUpQuantification(targetId))
+        .thenReturn(target);
+    BottomUpQuantificationDto targetDto = BottomUpQuantificationDto.newInstance(target);
+    targetDto.setBottomUpQuantificationLineItems(Collections.emptyList());
+    targetDto.setFundingDetails(funding);
+    return targetDto;
+  }
+
+  private BottomUpQuantificationFundingDetailsDto fundingDetails(Money amountUsed,
+      Money projectedFund) {
+    BottomUpQuantificationFundingDetailsDto dto = new BottomUpQuantificationFundingDetailsDto();
+    dto.setSourcesOfFunds(Collections.singletonList(BottomUpQuantificationSourceOfFundDto
+        .newInstance(new BottomUpQuantificationSourceOfFundDataBuilder()
+            .withAmountUsedInLastFinancialYear(amountUsed)
+            .withProjectedFund(projectedFund)
+            .build())));
+    return dto;
+  }
+
+  private Money money(Number value) {
+    return Money.of(CurrencyUnit.of(currencyCode), value.doubleValue());
   }
 
 }

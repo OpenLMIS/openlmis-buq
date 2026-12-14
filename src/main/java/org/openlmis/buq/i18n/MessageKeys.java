@@ -26,6 +26,8 @@ public abstract class MessageKeys {
   private static final String BOTTOM_UP_QUANTIFICATION = "bottomUpQuantification";
   private static final String BOTTOM_UP_QUANTIFICATION_STATUS = BOTTOM_UP_QUANTIFICATION + "Status";
   private static final String SOURCE_OF_FUND = "sourceOfFund";
+  private static final String FUNDING_DETAILS = "fundingDetails";
+  private static final String SOURCES_OF_FUNDS = "sourcesOfFunds";
   private static final String JAVERS = "javers";
 
   private static final String REMARK = "remark";
@@ -181,6 +183,12 @@ public abstract class MessageKeys {
       LINE_ITEM, FIELD, "mustBeNonNegative");
   public static final String ERROR_LINE_ITEM_REMARK_REQUIRED = join(ERROR_PREFIX, LINE_ITEM, REMARK,
       REQUIRED);
+  public static final String ERROR_SOURCE_OF_FUNDS_FIELD_REQUIRED = join(ERROR_PREFIX,
+      FUNDING_DETAILS, SOURCE_OF_FUND, FIELD, REQUIRED);
+  public static final String ERROR_SOURCE_OF_FUNDS_FIELD_MUST_BE_NON_NEGATIVE = join(ERROR_PREFIX,
+      FUNDING_DETAILS, SOURCE_OF_FUND, FIELD, "mustBeNonNegative");
+  public static final String ERROR_SOURCES_OF_FUNDS_REQUIRED = join(ERROR_PREFIX,
+      FUNDING_DETAILS, SOURCES_OF_FUNDS, REQUIRED);
   public static final String ERROR_USER_HOME_FACILITY_AND_BUQ_FACILITY_MISMATCH =
       join(ERROR_PREFIX, USER, "home", FACILITY, AND, BOTTOM_UP_QUANTIFICATION, FACILITY,
           MISMATCH);

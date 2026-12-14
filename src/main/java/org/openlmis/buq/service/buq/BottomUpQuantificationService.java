@@ -294,6 +294,7 @@ public class BottomUpQuantificationService {
 
     BottomUpQuantification updatedBottomUpQuantification =
         updateBottomUpQuantification(bottomUpQuantificationImporter, bottomUpQuantificationId);
+    validator.validateHasSourcesOfFunds(updatedBottomUpQuantification);
     updatedBottomUpQuantification.setStatus(BottomUpQuantificationStatus.AUTHORIZED);
     addNewStatusChange(updatedBottomUpQuantification);
     assignInitialSupervisoryNode(updatedBottomUpQuantification);
@@ -348,6 +349,7 @@ public class BottomUpQuantificationService {
     validator.validateCanBeSubmitted(bottomUpQuantificationDto, id);
 
     BottomUpQuantification bottomUpQuantification = save(bottomUpQuantificationDto, id);
+    validator.validateHasSourcesOfFunds(bottomUpQuantification);
     bottomUpQuantification.setStatus(BottomUpQuantificationStatus.SUBMITTED);
     addNewStatusChange(bottomUpQuantification);
 
@@ -991,6 +993,7 @@ public class BottomUpQuantificationService {
         && !Objects.equals(bottomUpQuantificationDto.getId(), bottomUpQuantificationId)) {
       throw new ValidationMessageException(ERROR_ID_MISMATCH);
     }
+    validator.validateFundingDetails(bottomUpQuantificationDto.getFundingDetails(), false);
 
     BottomUpQuantification bottomUpQuantificationToUpdate =
         findBottomUpQuantification(bottomUpQuantificationId);
