@@ -138,6 +138,8 @@ public abstract class MessageKeys {
       "canNotBeFound");
   public static final String ERROR_RIGHT_NOT_FOUND = join(ERROR_PREFIX, AUTHENTICATION, RIGHT,
       "canNotBeFound");
+  public static final String ERROR_USER_TOKEN_REQUIRED = join(ERROR_PREFIX, AUTHENTICATION,
+      "userTokenRequired");
   public static final String ERROR_SERVICE_REQUIRED = join(ERROR_PREFIX, SERVICE, REQUIRED);
   public static final String ERROR_SERVICE_OCCURRED = join(ERROR_PREFIX, SERVICE, "errorOccurred");
   public static final String ERROR_PREPARE_MISSING_PARAMETERS = join(ERROR_PREFIX, PREPARE,
