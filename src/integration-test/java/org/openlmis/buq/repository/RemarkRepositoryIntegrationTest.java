@@ -17,18 +17,24 @@ package org.openlmis.buq.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
 import java.util.UUID;
 import javax.validation.ConstraintViolationException;
 import org.junit.Test;
 import org.openlmis.buq.domain.Remark;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.repository.CrudRepository;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 
 public class RemarkRepositoryIntegrationTest extends BaseCrudRepositoryIntegrationTest<Remark> {
 
   @Autowired
   private RemarkRepository remarkRepository;
+
+  @Autowired
+  private JdbcTemplate jdbcTemplate;
 
 
   @Override
@@ -50,6 +56,22 @@ public class RemarkRepositoryIntegrationTest extends BaseCrudRepositoryIntegrati
     remarkRepository.saveAndFlush(remark2);
 
     assertThat(remarkRepository.count()).isEqualTo(count + 2);
+  }
+
+  @Test
+  public void shouldFindOnlyRemarksWithoutSnapshots() {
+    Remark audited = remarkRepository.save(generateInstance());
+    remarkRepository.flush();
+    UUID unaudited = UUID.randomUUID();
+    jdbcTemplate.update("INSERT INTO buq.remarks (id, name, description) "
+        + "VALUES (?, 'Raw remark', 'Raw description')", unaudited);
+
+    List<UUID> ids = remarkRepository
+        .findAllWithoutSnapshots(PageRequest.of(0, Integer.MAX_VALUE))
+        .map(Remark::getId)
+        .getContent();
+
+    assertThat(ids).contains(unaudited).doesNotContain(audited.getId());
   }
 
   @Test(expected = ConstraintViolationException.class)

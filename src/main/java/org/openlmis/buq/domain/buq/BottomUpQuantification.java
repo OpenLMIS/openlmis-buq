@@ -35,6 +35,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
+import org.javers.core.metamodel.annotation.DiffIgnore;
 import org.javers.core.metamodel.annotation.TypeName;
 import org.openlmis.buq.domain.BaseTimestampedEntity;
 import org.openlmis.buq.dto.buq.BottomUpQuantificationLineItemDto;
@@ -88,6 +89,7 @@ public class BottomUpQuantification extends BaseTimestampedEntity {
       orphanRemoval = true)
   @Getter
   @Setter
+  @DiffIgnore
   private List<BottomUpQuantificationLineItem> bottomUpQuantificationLineItems;
 
   @OneToMany(

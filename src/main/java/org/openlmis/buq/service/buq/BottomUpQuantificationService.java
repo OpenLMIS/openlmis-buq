@@ -231,6 +231,15 @@ public class BottomUpQuantificationService {
    */
   public BottomUpQuantification save(BottomUpQuantificationDto bottomUpQuantificationImporter,
       UUID bottomUpQuantificationId) {
+    BottomUpQuantification updatedBottomUpQuantification =
+        updateDraft(bottomUpQuantificationImporter, bottomUpQuantificationId);
+    bottomUpQuantificationRepository.save(updatedBottomUpQuantification);
+
+    return updatedBottomUpQuantification;
+  }
+
+  private BottomUpQuantification updateDraft(
+      BottomUpQuantificationDto bottomUpQuantificationImporter, UUID bottomUpQuantificationId) {
     checkFacilityPermission(bottomUpQuantificationId);
     BottomUpQuantification updatedBottomUpQuantification =
         updateBottomUpQuantification(bottomUpQuantificationImporter, bottomUpQuantificationId);
@@ -301,6 +310,7 @@ public class BottomUpQuantificationService {
       throw new ValidationMessageException(
           ERROR_SUPERVISORY_NODE_CANNOT_BE_NULL_TO_BE_AUTHORIZED);
     }
+    bottomUpQuantificationRepository.save(updatedBottomUpQuantification);
 
     return updatedBottomUpQuantification;
   }
@@ -331,6 +341,7 @@ public class BottomUpQuantificationService {
 
     bottomUpQuantification.setSupervisoryNodeId(null);
     rejectionService.save(rejection);
+    bottomUpQuantificationRepository.save(bottomUpQuantification);
     return bottomUpQuantification;
 
   }
@@ -347,9 +358,10 @@ public class BottomUpQuantificationService {
     checkFacilityPermission(id);
     validator.validateCanBeSubmitted(bottomUpQuantificationDto, id);
 
-    BottomUpQuantification bottomUpQuantification = save(bottomUpQuantificationDto, id);
+    BottomUpQuantification bottomUpQuantification = updateDraft(bottomUpQuantificationDto, id);
     bottomUpQuantification.setStatus(BottomUpQuantificationStatus.SUBMITTED);
     addNewStatusChange(bottomUpQuantification);
+    bottomUpQuantificationRepository.save(bottomUpQuantification);
 
     return bottomUpQuantificationDtoBuilder
         .buildDto(bottomUpQuantification);
@@ -413,7 +425,7 @@ public class BottomUpQuantificationService {
             .collect(Collectors.toList());
 
     rejectionService.deleteByStatusChangeIdIn(statusChangeIds);
-    bottomUpQuantificationRepository.deleteById(bottomUpQuantification.getId());
+    bottomUpQuantificationRepository.delete(bottomUpQuantification);
   }
 
   /**
@@ -444,6 +456,7 @@ public class BottomUpQuantificationService {
     ApproveParams approveParams =
             new ApproveParams(user, supervisoryNodeDto, supplyLines, period);
     doApprove(updatedBottomUpQuantification, approveParams);
+    bottomUpQuantificationRepository.save(updatedBottomUpQuantification);
 
     return updatedBottomUpQuantification;
   }
@@ -1152,6 +1165,7 @@ public class BottomUpQuantificationService {
 
     bottomUpQuantification.getStatusChanges().add(persistedStatusChange);
     bottomUpQuantification.setModifiedDate(ZonedDateTime.now());
+    bottomUpQuantificationRepository.save(bottomUpQuantification);
     return bottomUpQuantification;
   }
 

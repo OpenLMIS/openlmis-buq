@@ -56,14 +56,15 @@ public class RemarkServiceImpl implements RemarkService {
   }
 
   @Override
-  public void deleteById(UUID id) {
-    remarkRepository.deleteById(id);
+  public void delete(UUID id) {
+    remarkRepository.delete(findOne(id));
   }
 
   @Override
   public Remark update(UUID id, Remark.Importer updated) {
     Remark remark = findOne(id);
     remark.updateFrom(updated);
+    remarkRepository.save(remark);
     return remark;
   }
 

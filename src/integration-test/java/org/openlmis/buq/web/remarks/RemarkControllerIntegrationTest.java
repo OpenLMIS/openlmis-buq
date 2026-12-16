@@ -22,6 +22,7 @@ import static org.junit.Assert.assertThat;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willReturn;
 import static org.mockito.Matchers.any;
+import static org.mockito.Mockito.verify;
 
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
@@ -67,7 +68,7 @@ public class RemarkControllerIntegrationTest extends BaseWebIntegrationTest  {
 
   @Before
   public void setUp() {
-    given(remarkRepository.saveAndFlush(any(Remark.class)))
+    given(remarkRepository.save(any(Remark.class)))
             .willAnswer(new BaseWebIntegrationTest.SaveAnswer<>());
     change.bindToCommit(commitMetadata);
   }
@@ -165,6 +166,7 @@ public class RemarkControllerIntegrationTest extends BaseWebIntegrationTest  {
             .body(NAME, is(remarkDto.getName()));
 
     assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
+    verify(remarkRepository).save(remark);
   }
 
   @Test
@@ -184,7 +186,7 @@ public class RemarkControllerIntegrationTest extends BaseWebIntegrationTest  {
 
   @Test
   public void shouldDeleteRemark() {
-    given(remarkRepository.existsById(remarkDto.getId())).willReturn(true);
+    given(remarkRepository.findById(remarkDto.getId())).willReturn(Optional.of(remark));
 
     restAssured
             .given()
@@ -196,10 +198,13 @@ public class RemarkControllerIntegrationTest extends BaseWebIntegrationTest  {
             .statusCode(HttpStatus.SC_NO_CONTENT);
 
     assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
+    verify(remarkRepository).delete(remark);
   }
 
   @Test
-  public void shouldReturnNoContentStatusForDelete() {
+  public void shouldReturnNotFoundForDeleteOfMissingRemark() {
+    given(remarkRepository.findById(remarkDto.getId())).willReturn(Optional.empty());
+
     restAssured
             .given()
             .header(HttpHeaders.AUTHORIZATION, getTokenHeader())
@@ -207,7 +212,8 @@ public class RemarkControllerIntegrationTest extends BaseWebIntegrationTest  {
             .when()
             .delete(ID_URL)
             .then()
-            .statusCode(HttpStatus.SC_NO_CONTENT);
+            .statusCode(HttpStatus.SC_NOT_FOUND)
+            .body(MESSAGE_KEY, is(MessageKeys.ERROR_REMARK_NOT_FOUND));
 
     assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
   }
