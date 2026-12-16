@@ -283,6 +283,7 @@ public class BottomUpQuantificationServiceTest {
 
     assertNotNull(result);
     assertEquals(bottomUpQuantification, result);
+    verify(bottomUpQuantificationRepository).save(bottomUpQuantification);
   }
 
   @Test(expected = ValidationMessageException.class)
@@ -428,6 +429,52 @@ public class BottomUpQuantificationServiceTest {
     assertEquals(BottomUpQuantificationStatus.AUTHORIZED,
         resultStatusChanges.get(resultStatusChanges.size() - 1).getStatus());
     assertEquals(BottomUpQuantificationStatus.AUTHORIZED, result.getStatus());
+    verify(bottomUpQuantificationRepository).save(bottomUpQuantification);
+  }
+
+  @Test
+  public void shouldSaveOnceAfterSubmitting() {
+    UUID bottomUpQuantificationId = UUID.randomUUID();
+    BottomUpQuantification bottomUpQuantification = new BottomUpQuantificationDataBuilder()
+        .withId(bottomUpQuantificationId).build();
+    BottomUpQuantificationDto bottomUpQuantificationDto = BottomUpQuantificationDto
+        .newInstance(bottomUpQuantification);
+    mockUserHomeFacilityPermission(bottomUpQuantificationDto);
+    mockUpdateBottomUpQuantification(bottomUpQuantificationId, bottomUpQuantification);
+    when(bottomUpQuantificationStatusChangeRepository
+        .save(any(BottomUpQuantificationStatusChange.class)))
+        .thenReturn(new BottomUpQuantificationStatusChange());
+    List<BottomUpQuantificationStatus> statusesAtSave = new ArrayList<>();
+    when(bottomUpQuantificationRepository.save(bottomUpQuantification)).thenAnswer(invocation -> {
+      statusesAtSave.add(bottomUpQuantification.getStatus());
+      return bottomUpQuantification;
+    });
+
+    bottomUpQuantificationService
+        .submitBottomUpQuantification(bottomUpQuantificationDto, bottomUpQuantificationId);
+
+    assertEquals(Collections.singletonList(BottomUpQuantificationStatus.SUBMITTED),
+        statusesAtSave);
+  }
+
+  @Test
+  public void shouldSaveEachBottomUpQuantificationAfterFinalApproval() {
+    BottomUpQuantification first = new BottomUpQuantificationDataBuilder().build();
+    BottomUpQuantification second = new BottomUpQuantificationDataBuilder().build();
+    mockUpdateBottomUpQuantification(first.getId(), first);
+    mockUpdateBottomUpQuantification(second.getId(), second);
+    when(authenticationHelper.getCurrentUser()).thenReturn(new UserDtoDataBuilder().buildAsDto());
+    when(bottomUpQuantificationStatusChangeRepository
+        .save(any(BottomUpQuantificationStatusChange.class)))
+        .thenReturn(new BottomUpQuantificationStatusChange());
+
+    bottomUpQuantificationService
+        .finalApproveBottomUpQuantification(Arrays.asList(first.getId(), second.getId()));
+
+    verify(bottomUpQuantificationRepository).save(first);
+    verify(bottomUpQuantificationRepository).save(second);
+    assertEquals(BottomUpQuantificationStatus.APPROVED_BY_NQT, first.getStatus());
+    assertEquals(BottomUpQuantificationStatus.APPROVED_BY_NQT, second.getStatus());
   }
 
   @Test
@@ -458,6 +505,7 @@ public class BottomUpQuantificationServiceTest {
     assertEquals(BottomUpQuantificationStatus.REJECTED,
             resultStatusChanges.get(resultStatusChanges.size() - 1).getStatus());
     assertEquals(BottomUpQuantificationStatus.REJECTED, result.getStatus());
+    verify(bottomUpQuantificationRepository).save(bottomUpQuantification);
   }
 
   @Test(expected = ValidationMessageException.class)
@@ -522,7 +570,8 @@ public class BottomUpQuantificationServiceTest {
     bottomUpQuantificationService.delete(bottomUpQuantification);
 
     verify(rejectionService).deleteByStatusChangeIdIn(statusChangeIds);
-    verify(bottomUpQuantificationRepository).deleteById(bottomUpQuantification.getId());
+    verify(bottomUpQuantificationRepository).delete(bottomUpQuantification);
+    verify(bottomUpQuantificationRepository, never()).deleteById(any());
   }
 
   @Test(expected = ValidationMessageException.class)
@@ -598,6 +647,7 @@ public class BottomUpQuantificationServiceTest {
     assertEquals(BottomUpQuantificationStatus.APPROVED,
         resultStatusChanges.get(resultStatusChanges.size() - 1).getStatus());
     assertEquals(BottomUpQuantificationStatus.APPROVED, result.getStatus());
+    verify(bottomUpQuantificationRepository).save(bottomUpQuantification);
   }
 
   @Test(expected = ValidationMessageException.class)
