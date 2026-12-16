@@ -182,7 +182,7 @@ public class AuditTrailIntegrationTest {
     List<Change> changes = javers.findChanges(QueryBuilder.byInstanceId(id, type)
         .andProperty(property).build());
 
-    assertThat(changes).hasSize(1).allMatch(change -> change instanceof ValueChange);
+    assertThat(changes).hasSize(1).allMatch(ValueChange.class::isInstance);
     return (ValueChange) changes.get(0);
   }
 
