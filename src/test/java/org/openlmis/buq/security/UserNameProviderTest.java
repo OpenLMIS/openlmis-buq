@@ -19,6 +19,7 @@ import static org.junit.Assert.assertEquals;
 
 import java.util.UUID;
 import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -26,6 +27,11 @@ import org.springframework.security.core.context.SecurityContextHolder;
 public class UserNameProviderTest {
 
   private final UserNameProvider userNameProvider = new UserNameProvider();
+
+  @Before
+  public void setUp() {
+    SecurityContextHolder.clearContext();
+  }
 
   @After
   public void tearDown() {
