@@ -158,17 +158,18 @@ public class AuditTrailIntegrationTest {
     entityManager.clear();
 
     BottomUpQuantification loaded = bottomUpQuantificationRepository.findById(buq.getId()).get();
+    loaded.setTargetYear(2030);
     loaded.getBottomUpQuantificationLineItems().stream()
         .filter(item -> item.getId().equals(remarked.getId()))
         .forEach(item -> item.setAnnualAdjustedConsumption(150));
     bottomUpQuantificationRepository.save(loaded);
     bottomUpQuantificationRepository.flush();
 
-    ValueChange change = findValueChange(remarked.getId(), BottomUpQuantificationLineItem.class,
-        "annualAdjustedConsumption");
-    assertThat(change.getLeft()).isEqualTo(100);
-    assertThat(change.getRight()).isEqualTo(150);
+    ValueChange change = findValueChange(buq.getId(), BottomUpQuantification.class, "targetYear");
+    assertThat(change.getRight()).isEqualTo(2030);
     assertThat(change.getCommitMetadata().get().getAuthor()).isEqualTo(userId.toString());
+    assertThat(javers.findSnapshots(QueryBuilder
+        .byInstanceId(remarked.getId(), BottomUpQuantificationLineItem.class).build())).isEmpty();
 
     bottomUpQuantificationRepository.delete(loaded);
     bottomUpQuantificationRepository.flush();

@@ -20,7 +20,7 @@ Improvements:
 
 Bug fixes:
 * [OLMIS-8485](https://openlmis.atlassian.net/browse/OLMIS-8485): The audit logs of bottom-up quantifications, sources of funds, product groups and remarks record every change, and name the acting user's id as its author instead of "unauthenticated user".
-  * A bottom-up quantification was recorded only when prepared. Save, submit, authorize, approve, reject, final approve and delete are recorded now, line items and funding details included. A save shows in `GET /api/bottomUpQuantifications/{id}/auditLog` as a `modifiedDate` change by the user who saved; the changes to its line items and funding details are recorded under their own ids and are not listed by that endpoint.
+  * A bottom-up quantification was recorded only when prepared. Save, submit, authorize, approve, reject, final approve and delete are recorded now. A save shows in `GET /api/bottomUpQuantifications/{id}/auditLog` as a `modifiedDate` change by the user who saved. Line items are left out of the audit snapshots, so recording a change costs the same however many lines a bottom-up quantification has.
   * Creating, updating and deleting a source of funds, deleting a product group, and every change to a remark are recorded. `GET /api/remark/{id}/auditLog` was always empty.
   * Deleting a missing remark returns 404 `buq.error.remark.notFound`.
 
