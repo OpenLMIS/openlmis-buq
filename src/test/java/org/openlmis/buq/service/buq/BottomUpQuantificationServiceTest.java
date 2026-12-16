@@ -17,6 +17,7 @@ package org.openlmis.buq.service.buq;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -29,6 +30,7 @@ import static org.mockito.Mockito.when;
 import static org.openlmis.buq.service.buq.BottomUpQuantificationService.APPROVE_BUQ_RIGHT_NAME;
 
 import java.io.IOException;
+import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -284,6 +286,30 @@ public class BottomUpQuantificationServiceTest {
     assertNotNull(result);
     assertEquals(bottomUpQuantification, result);
     verify(bottomUpQuantificationRepository).save(bottomUpQuantification);
+  }
+
+  @Test
+  public void shouldStampModifiedDateBeforeSaving() {
+    UUID bottomUpQuantificationId = UUID.randomUUID();
+    BottomUpQuantification bottomUpQuantification = new BottomUpQuantificationDataBuilder()
+        .withId(bottomUpQuantificationId).build();
+    bottomUpQuantification.setModifiedDate(null);
+    BottomUpQuantificationDto bottomUpQuantificationDto = BottomUpQuantificationDto
+        .newInstance(bottomUpQuantification);
+    mockUserHomeFacilityPermission(bottomUpQuantificationDto);
+    mockUpdateBottomUpQuantification(bottomUpQuantificationId, bottomUpQuantification);
+    List<ZonedDateTime> modifiedDatesAtSave = new ArrayList<>();
+    when(bottomUpQuantificationRepository.save(bottomUpQuantification)).thenAnswer(invocation -> {
+      modifiedDatesAtSave.add(bottomUpQuantification.getModifiedDate());
+      return bottomUpQuantification;
+    });
+    final ZonedDateTime beforeSave = ZonedDateTime.now();
+
+    bottomUpQuantificationService.save(bottomUpQuantificationDto, bottomUpQuantificationId);
+
+    assertEquals(1, modifiedDatesAtSave.size());
+    assertNotNull(modifiedDatesAtSave.get(0));
+    assertFalse(modifiedDatesAtSave.get(0).isBefore(beforeSave));
   }
 
   @Test(expected = ValidationMessageException.class)
