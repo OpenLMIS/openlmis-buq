@@ -445,6 +445,8 @@ public class BottomUpQuantificationServiceTest {
     when(bottomUpQuantificationStatusChangeRepository
             .save(any(BottomUpQuantificationStatusChange.class)))
             .thenReturn(statusChange);
+    final List<BottomUpQuantificationStatus> statusesAtSave =
+        recordStatusesAtSave(bottomUpQuantification);
 
     BottomUpQuantification result = bottomUpQuantificationService
         .authorize(bottomUpQuantificationDto, bottomUpQuantificationId);
@@ -455,7 +457,8 @@ public class BottomUpQuantificationServiceTest {
     assertEquals(BottomUpQuantificationStatus.AUTHORIZED,
         resultStatusChanges.get(resultStatusChanges.size() - 1).getStatus());
     assertEquals(BottomUpQuantificationStatus.AUTHORIZED, result.getStatus());
-    verify(bottomUpQuantificationRepository).save(bottomUpQuantification);
+    assertEquals(Collections.singletonList(BottomUpQuantificationStatus.AUTHORIZED),
+        statusesAtSave);
   }
 
   @Test
@@ -470,11 +473,8 @@ public class BottomUpQuantificationServiceTest {
     when(bottomUpQuantificationStatusChangeRepository
         .save(any(BottomUpQuantificationStatusChange.class)))
         .thenReturn(new BottomUpQuantificationStatusChange());
-    List<BottomUpQuantificationStatus> statusesAtSave = new ArrayList<>();
-    when(bottomUpQuantificationRepository.save(bottomUpQuantification)).thenAnswer(invocation -> {
-      statusesAtSave.add(bottomUpQuantification.getStatus());
-      return bottomUpQuantification;
-    });
+    List<BottomUpQuantificationStatus> statusesAtSave =
+        recordStatusesAtSave(bottomUpQuantification);
 
     bottomUpQuantificationService
         .submitBottomUpQuantification(bottomUpQuantificationDto, bottomUpQuantificationId);
@@ -493,14 +493,16 @@ public class BottomUpQuantificationServiceTest {
     when(bottomUpQuantificationStatusChangeRepository
         .save(any(BottomUpQuantificationStatusChange.class)))
         .thenReturn(new BottomUpQuantificationStatusChange());
+    final List<BottomUpQuantificationStatus> firstStatusesAtSave = recordStatusesAtSave(first);
+    final List<BottomUpQuantificationStatus> secondStatusesAtSave = recordStatusesAtSave(second);
 
     bottomUpQuantificationService
         .finalApproveBottomUpQuantification(Arrays.asList(first.getId(), second.getId()));
 
-    verify(bottomUpQuantificationRepository).save(first);
-    verify(bottomUpQuantificationRepository).save(second);
-    assertEquals(BottomUpQuantificationStatus.APPROVED_BY_NQT, first.getStatus());
-    assertEquals(BottomUpQuantificationStatus.APPROVED_BY_NQT, second.getStatus());
+    assertEquals(Collections.singletonList(BottomUpQuantificationStatus.APPROVED_BY_NQT),
+        firstStatusesAtSave);
+    assertEquals(Collections.singletonList(BottomUpQuantificationStatus.APPROVED_BY_NQT),
+        secondStatusesAtSave);
   }
 
   @Test
@@ -519,6 +521,8 @@ public class BottomUpQuantificationServiceTest {
     when(rejectionService.save(any())).thenReturn(new Rejection());
 
     mockUpdateBottomUpQuantification(bottomUpQuantificationId, bottomUpQuantification);
+    final List<BottomUpQuantificationStatus> statusesAtSave =
+        recordStatusesAtSave(bottomUpQuantification);
 
     Rejection rejection = new Rejection();
     RejectionDto rejectionDto = RejectionDto.newInstance(rejection);
@@ -531,7 +535,8 @@ public class BottomUpQuantificationServiceTest {
     assertEquals(BottomUpQuantificationStatus.REJECTED,
             resultStatusChanges.get(resultStatusChanges.size() - 1).getStatus());
     assertEquals(BottomUpQuantificationStatus.REJECTED, result.getStatus());
-    verify(bottomUpQuantificationRepository).save(bottomUpQuantification);
+    assertEquals(Collections.singletonList(BottomUpQuantificationStatus.REJECTED),
+        statusesAtSave);
   }
 
   @Test(expected = ValidationMessageException.class)
@@ -574,6 +579,9 @@ public class BottomUpQuantificationServiceTest {
     when(bottomUpQuantificationStatusChangeRepository
         .save(any(BottomUpQuantificationStatusChange.class)))
         .thenReturn(statusChange);
+    // A save before the supervisory node check would end the test with this exception instead.
+    Mockito.lenient().when(bottomUpQuantificationRepository.save(bottomUpQuantification))
+        .thenThrow(new IllegalStateException());
 
     bottomUpQuantificationService
         .authorize(bottomUpQuantificationDto, bottomUpQuantificationId);
@@ -663,6 +671,8 @@ public class BottomUpQuantificationServiceTest {
             .thenReturn(Collections.emptyList());
 
     mockUpdateBottomUpQuantification(bottomUpQuantificationId, bottomUpQuantification);
+    final List<BottomUpQuantificationStatus> statusesAtSave =
+        recordStatusesAtSave(bottomUpQuantification);
 
     BottomUpQuantification result = bottomUpQuantificationService
         .approve(bottomUpQuantificationDto, bottomUpQuantificationId);
@@ -673,7 +683,8 @@ public class BottomUpQuantificationServiceTest {
     assertEquals(BottomUpQuantificationStatus.APPROVED,
         resultStatusChanges.get(resultStatusChanges.size() - 1).getStatus());
     assertEquals(BottomUpQuantificationStatus.APPROVED, result.getStatus());
-    verify(bottomUpQuantificationRepository).save(bottomUpQuantification);
+    assertEquals(Collections.singletonList(BottomUpQuantificationStatus.APPROVED),
+        statusesAtSave);
   }
 
   @Test(expected = ValidationMessageException.class)
@@ -727,6 +738,16 @@ public class BottomUpQuantificationServiceTest {
     assertEquals(0, result.getTotalFacilities());
     assertEquals(0, result.getTotalSubmitted());
     assertEquals(0, result.getPercentageSubmitted());
+  }
+
+  private List<BottomUpQuantificationStatus> recordStatusesAtSave(
+      BottomUpQuantification bottomUpQuantification) {
+    List<BottomUpQuantificationStatus> statusesAtSave = new ArrayList<>();
+    when(bottomUpQuantificationRepository.save(bottomUpQuantification)).thenAnswer(invocation -> {
+      statusesAtSave.add(bottomUpQuantification.getStatus());
+      return bottomUpQuantification;
+    });
+    return statusesAtSave;
   }
 
   private void mockUpdateBottomUpQuantification(UUID bottomUpQuantificationId,
