@@ -23,6 +23,7 @@ import static org.junit.Assert.assertThat;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willReturn;
 import static org.mockito.Matchers.any;
+import static org.mockito.Mockito.verify;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -75,7 +76,7 @@ public class SourceOfFundControllerIntegrationTest extends BaseWebIntegrationTes
 
   @Before
   public void setUp() {
-    given(sourceOfFundRepository.saveAndFlush(any(SourceOfFund.class)))
+    given(sourceOfFundRepository.save(any(SourceOfFund.class)))
         .willAnswer(new SaveAnswer<>());
     change.bindToCommit(commitMetadata);
   }
@@ -126,6 +127,7 @@ public class SourceOfFundControllerIntegrationTest extends BaseWebIntegrationTes
         .body(NAME, is(sourceOfFundDto.getName()));
 
     assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
+    verify(sourceOfFundRepository).flush();
   }
 
   @Test
@@ -210,6 +212,8 @@ public class SourceOfFundControllerIntegrationTest extends BaseWebIntegrationTes
         .body(NAME, is(sourceOfFundDto.getName()));
 
     assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
+    verify(sourceOfFundRepository).save(sourceOfFund);
+    verify(sourceOfFundRepository).flush();
   }
 
   @Test
@@ -273,7 +277,8 @@ public class SourceOfFundControllerIntegrationTest extends BaseWebIntegrationTes
 
   @Test
   public void shouldDeleteSourceOfFund() {
-    given(sourceOfFundRepository.existsById(sourceOfFundDto.getId())).willReturn(true);
+    given(sourceOfFundRepository.findById(sourceOfFundDto.getId()))
+        .willReturn(Optional.of(sourceOfFund));
 
     restAssured
         .given()
@@ -285,11 +290,12 @@ public class SourceOfFundControllerIntegrationTest extends BaseWebIntegrationTes
         .statusCode(HttpStatus.SC_NO_CONTENT);
 
     assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
+    verify(sourceOfFundRepository).delete(sourceOfFund);
   }
 
   @Test
   public void shouldReturnNotFoundMessageIfSourceOfFundDoesNotExistForDeleteSourceOfFundEndpoint() {
-    given(sourceOfFundRepository.existsById(sourceOfFundDto.getId())).willReturn(false);
+    given(sourceOfFundRepository.findById(sourceOfFundDto.getId())).willReturn(Optional.empty());
 
     restAssured
         .given()

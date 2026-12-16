@@ -27,7 +27,7 @@ public interface RemarkService {
 
   Remark save(Remark remark);
 
-  void deleteById(UUID id);
+  void delete(UUID id);
 
   Remark update(UUID id, Remark.Importer updated);
 

@@ -16,8 +16,30 @@
 package org.openlmis.buq.repository;
 
 import java.util.UUID;
+import org.javers.spring.annotation.JaversSpringDataAuditable;
 import org.openlmis.buq.domain.Remark;
-import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.Query;
 
-public interface RemarkRepository extends JpaRepository<Remark, UUID> {
+@JaversSpringDataAuditable
+public interface RemarkRepository extends BaseAuditableRepository<Remark, UUID> {
+
+  @Query(value = "SELECT\n"
+      + "    r.*\n"
+      + "FROM\n"
+      + "    buq.remarks r\n"
+      + "WHERE\n"
+      + "    id NOT IN (\n"
+      + "        SELECT\n"
+      + "            id\n"
+      + "        FROM\n"
+      + "            buq.remarks r\n"
+      + "            INNER JOIN buq.jv_global_id g "
+      + "ON CAST(r.id AS varchar) = SUBSTRING(g.local_id, 2, 36)\n"
+      + "            INNER JOIN buq.jv_snapshot s  ON g.global_id_pk = s.global_id_fk\n"
+      + "    )\n",
+      nativeQuery = true)
+  Page<Remark> findAllWithoutSnapshots(Pageable pageable);
+
 }
