@@ -18,6 +18,12 @@ Improvements:
   * Roles that worked only because of the missing scope now get HTTP 403. Check BUQ role assignments (program, home facility, supervisory node) before upgrading. MANAGE_BUQ is unchanged.
   * The API definition now declares the 403 responses, the `/forApproval` endpoint, the `id` query parameter and array response of `/finalApprove`, the rejection body of `/reject`, and the `facility` query parameter of the search endpoint.
 
+Bug fixes:
+* [OLMIS-8485](https://openlmis.atlassian.net/browse/OLMIS-8485): The audit logs of bottom-up quantifications, sources of funds, product groups and remarks record every change, and name the acting user's id as its author instead of "unauthenticated user".
+  * A bottom-up quantification was recorded only when prepared. Save, submit, authorize, approve, reject, final approve and delete are recorded now, line items and funding details included.
+  * Creating, updating and deleting a source of funds, deleting a product group, and every change to a remark are recorded. `GET /api/remark/{id}/auditLog` was always empty.
+  * Deleting a missing remark returns 404 `buq.error.remark.notFound`.
+
 1.2.1 / 2026-10-16
 ==================
 
