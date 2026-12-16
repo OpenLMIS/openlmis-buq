@@ -20,8 +20,8 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 /**
- * This class is used by JaVers to retrieve the name of the user currently logged in.
- * JaVers then associates audited changes being made with this particular user.
+ * Gives JaVers the author of each audited change: the principal of the current authentication,
+ * which is the user's id for a user token.
  */
 public class UserNameProvider implements AuthorProvider {
 
