@@ -19,6 +19,9 @@ Improvements:
   * Roles that worked only because of the missing scope now get HTTP 403. Check BUQ role assignments (program, home facility, supervisory node) before upgrading. MANAGE_BUQ is unchanged.
   * The API definition now declares the 403 responses, the `/forApproval` endpoint, the `id` query parameter and array response of `/finalApprove`, the rejection body of `/reject`, and the `facility` query parameter of the search endpoint.
 
+Bug fixes:
+* [OLMIS-8486](https://openlmis.atlassian.net/browse/OLMIS-8486): Saving, submitting, authorizing or approving a bottom-up quantification accepted negative source-of-funds amounts, and stored the total projected fund, total forecasted cost and gap as the request sent them. Negative amounts are now rejected with 400, and missing ones too when the status changes. A submit or authorize without any source of funds is rejected too, as the UI already did. The totals are computed from the sources of funds and the line items' total cost, and the request's values are ignored. Wrong since 1.0.0. Stored totals are corrected on the bottom-up quantification's next save; stored negative amounts are not changed. The API definition declares the 400 on submit, and the 400 responses now name the error schema the service returns.
+
 1.2.1 / 2026-10-16
 ==================
 
