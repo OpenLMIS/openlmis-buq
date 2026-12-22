@@ -61,6 +61,7 @@ public abstract class MessageKeys {
   private static final String DUPLICATED = "duplicated";
   private static final String INVALID = "invalid";
   private static final String REQUIRED = "required";
+  private static final String MISSING = "missing";
   private static final String AUTHENTICATION = "authentication";
   private static final String FORMAT = "format";
   private static final String PREPARE = "prepare";
@@ -105,7 +106,7 @@ public abstract class MessageKeys {
   public static final String ERROR_SUPPLY_RATIO_ORDERABLE_NOT_FOUND = join(ERROR_PREFIX,
       SUPPLY_RATIO, ORDERABLE, NOT_FOUND);
   public static final String ERROR_SUPPLY_RATIO_COMMODITY_TYPE_MISSING = join(ERROR_PREFIX,
-      SUPPLY_RATIO, COMMODITY_TYPE, "missing");
+      SUPPLY_RATIO, COMMODITY_TYPE, MISSING);
   public static final String ERROR_FORECASTING_SETTING_NOT_FOUND = join(ERROR_PREFIX,
       FORECASTING_SETTING, NOT_FOUND);
   public static final String ERROR_FORECASTING_SETTING_ID_MISMATCH = join(ERROR_PREFIX,
@@ -117,7 +118,7 @@ public abstract class MessageKeys {
   public static final String ERROR_FORECASTING_SETTING_ORDERABLE_NOT_FOUND = join(ERROR_PREFIX,
       FORECASTING_SETTING, ORDERABLE, NOT_FOUND);
   public static final String ERROR_FORECASTING_SETTING_COMMODITY_TYPE_MISSING = join(
-      ERROR_PREFIX, FORECASTING_SETTING, COMMODITY_TYPE, "missing");
+      ERROR_PREFIX, FORECASTING_SETTING, COMMODITY_TYPE, MISSING);
   public static final String ERROR_FORECASTING_SETTING_COMMODITY_TYPE_TAKEN = join(
       ERROR_PREFIX, FORECASTING_SETTING, COMMODITY_TYPE, "taken");
   public static final String ERROR_FORECAST_AMOUNT_TOO_LARGE = join(ERROR_PREFIX, FORECAST,
@@ -131,6 +132,17 @@ public abstract class MessageKeys {
   public static final String ERROR_FORECAST_DUPLICATED = join(ERROR_PREFIX, FORECAST,
       DUPLICATED);
   public static final String ERROR_FORECAST_NOT_DRAFT = join(ERROR_PREFIX, FORECAST, "notDraft");
+  public static final String ERROR_FORECAST_STATUS_INVALID = join(ERROR_PREFIX, FORECAST,
+      "status", INVALID);
+  public static final String ERROR_FORECAST_NOT_FOUND = join(ERROR_PREFIX, FORECAST, NOT_FOUND);
+  public static final String ERROR_FORECAST_SUPERVISORY_NODE_NOT_FOUND = join(ERROR_PREFIX,
+      FORECAST, "supervisoryNode", NOT_FOUND);
+  public static final String ERROR_FORECAST_SUPERVISORY_NODE_MISSING = join(ERROR_PREFIX,
+      FORECAST, "supervisoryNode", MISSING);
+  public static final String ERROR_FORECAST_REJECTION_REASON_REQUIRED = join(ERROR_PREFIX,
+      FORECAST, REJECTION, "reasonRequired");
+  public static final String ERROR_FORECAST_SEARCH_PARAMETER_INVALID = join(ERROR_PREFIX,
+      FORECAST, "search", PARAMETER, INVALID);
   public static final String ERROR_FORECAST_NET_CONTENT_INVALID = join(ERROR_PREFIX, FORECAST,
       "netContent", INVALID);
   public static final String ERROR_REJECTION_NOT_FOUND = join(ERROR_PREFIX, REJECTION, NOT_FOUND);
