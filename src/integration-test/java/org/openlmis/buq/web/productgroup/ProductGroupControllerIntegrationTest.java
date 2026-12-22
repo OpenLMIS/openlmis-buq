@@ -23,6 +23,7 @@ import static org.junit.Assert.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willReturn;
+import static org.mockito.Mockito.verify;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -273,7 +274,8 @@ public class ProductGroupControllerIntegrationTest extends BaseWebIntegrationTes
 
   @Test
   public void shouldDeleteProductGroup() {
-    given(productGroupRepository.existsById(productGroupDto.getId())).willReturn(true);
+    given(productGroupRepository.findById(productGroupDto.getId()))
+        .willReturn(Optional.of(productGroup));
 
     restAssured
         .given()
@@ -285,11 +287,12 @@ public class ProductGroupControllerIntegrationTest extends BaseWebIntegrationTes
         .statusCode(HttpStatus.SC_NO_CONTENT);
 
     assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
+    verify(productGroupRepository).delete(productGroup);
   }
 
   @Test
   public void shouldReturnNotFoundMessageIfProductGroupDoesNotExistForDeleteProductGroupEndpoint() {
-    given(productGroupRepository.existsById(productGroupDto.getId())).willReturn(false);
+    given(productGroupRepository.findById(productGroupDto.getId())).willReturn(Optional.empty());
 
     restAssured
         .given()

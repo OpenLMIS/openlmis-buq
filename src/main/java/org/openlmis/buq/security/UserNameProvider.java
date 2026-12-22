@@ -16,21 +16,29 @@
 package org.openlmis.buq.security;
 
 import org.javers.spring.auditable.AuthorProvider;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 /**
- * This class is used by JaVers to retrieve the name of the user currently logged in.
- * JaVers then associates audited changes being made with this particular user.
+ * Gives JaVers the author of each audited change: the principal of the current authentication,
+ * which is the user's id for a user token.
  */
 public class UserNameProvider implements AuthorProvider {
 
-  /**
-   * A service intended for production would offer an implementation of
-   * provide() based on its approach to authentication. It is expected
-   * that most services will return a UUID rather than actual user name.
-   */
   @Override
   public String provide() {
-    return "unauthenticated user";
+    Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+
+    if (null == auth) {
+      return "unauthenticated user";
+    }
+
+    Object principal = auth.getPrincipal();
+    if (null == principal) {
+      return "unknown user";
+    }
+
+    return principal.toString();
   }
 
 }

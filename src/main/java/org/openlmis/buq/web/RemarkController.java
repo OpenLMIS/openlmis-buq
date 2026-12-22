@@ -95,7 +95,7 @@ public class RemarkController extends BaseController {
   @DeleteMapping("/{id}")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   public void deleteRemark(@PathVariable UUID id) {
-    remarkService.deleteById(id);
+    remarkService.delete(id);
   }
 
   /**

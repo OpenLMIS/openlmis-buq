@@ -25,6 +25,7 @@ import org.openlmis.buq.dto.sourceoffund.SourceOfFundDto;
 import org.openlmis.buq.exception.NotFoundException;
 import org.openlmis.buq.exception.ValidationMessageException;
 import org.openlmis.buq.i18n.MessageKeys;
+import org.openlmis.buq.repository.AuditedSaves;
 import org.openlmis.buq.repository.sourceoffund.SourceOfFundRepository;
 import org.openlmis.buq.util.Pagination;
 import org.openlmis.buq.web.BaseController;
@@ -73,7 +74,7 @@ public class SourceOfFundController extends BaseController {
     LOGGER.debug("Creating new source of fund");
     SourceOfFund newSourceOfFund = SourceOfFund.newInstance(sourceOfFund);
     newSourceOfFund.setId(null);
-    newSourceOfFund = sourceOfFundRepository.saveAndFlush(newSourceOfFund);
+    newSourceOfFund = AuditedSaves.saveAndAudit(sourceOfFundRepository, newSourceOfFund);
 
     return SourceOfFundDto.newInstance(newSourceOfFund);
   }
@@ -101,7 +102,7 @@ public class SourceOfFundController extends BaseController {
       db.setId(id);
     }
 
-    sourceOfFundRepository.saveAndFlush(db);
+    AuditedSaves.saveAndAudit(sourceOfFundRepository, db);
 
     return SourceOfFundDto.newInstance(db);
   }
@@ -112,11 +113,10 @@ public class SourceOfFundController extends BaseController {
   @DeleteMapping(value = "/{id}")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   public void deleteSourceOfFund(@PathVariable("id") UUID id) {
-    if (!sourceOfFundRepository.existsById(id)) {
-      throw new NotFoundException(MessageKeys.ERROR_SOURCE_OF_FUND_NOT_FOUND);
-    }
+    SourceOfFund sourceOfFund = sourceOfFundRepository.findById(id)
+        .orElseThrow(() -> new NotFoundException(MessageKeys.ERROR_SOURCE_OF_FUND_NOT_FOUND));
 
-    sourceOfFundRepository.deleteById(id);
+    sourceOfFundRepository.delete(sourceOfFund);
   }
 
   /**

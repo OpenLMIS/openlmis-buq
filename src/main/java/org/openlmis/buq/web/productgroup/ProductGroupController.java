@@ -112,11 +112,10 @@ public class ProductGroupController extends BaseController {
   @DeleteMapping(value = "/{id}")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   public void deleteProductGroup(@PathVariable("id") UUID id) {
-    if (!productGroupRepository.existsById(id)) {
-      throw new NotFoundException(MessageKeys.ERROR_PRODUCT_GROUP_NOT_FOUND);
-    }
+    ProductGroup productGroup = productGroupRepository.findById(id)
+        .orElseThrow(() -> new NotFoundException(MessageKeys.ERROR_PRODUCT_GROUP_NOT_FOUND));
 
-    productGroupRepository.deleteById(id);
+    productGroupRepository.delete(productGroup);
   }
 
   /**
