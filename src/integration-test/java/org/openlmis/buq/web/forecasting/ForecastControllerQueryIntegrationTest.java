@@ -344,6 +344,18 @@ public class ForecastControllerQueryIntegrationTest extends BaseWebIntegrationTe
   }
 
   @Test
+  public void shouldCheckManageRightBeforeLookingUpForecastForAuditLog() {
+    UUID id = UUID.randomUUID();
+    given(forecastService.findForecast(id)).willThrow(new ContentNotFoundMessageException(
+        new Message(MessageKeys.ERROR_FORECAST_NOT_FOUND, id)));
+
+    get(AUDIT_LOG_URL, id).statusCode(HttpStatus.SC_FORBIDDEN);
+
+    verify(forecastService, never()).findForecast(id);
+    assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
+  }
+
+  @Test
   public void shouldReturnNotFoundForAuditLogOfUnknownForecast() {
     UUID id = UUID.randomUUID();
     mockUserHasRight(ForecastingRights.MANAGE);

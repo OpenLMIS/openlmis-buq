@@ -157,8 +157,8 @@ public class ForecastController extends BaseController {
       @RequestParam(name = "author", required = false, defaultValue = "") String author,
       @RequestParam(name = "changedPropertyName", required = false, defaultValue = "")
       String changedPropertyName, Pageable page) {
-    forecastService.findForecast(id);
     permissionService.hasPermission(ForecastingRights.MANAGE);
+    forecastService.findForecast(id);
     return getAuditLogResponse(Forecast.class, id, author, changedPropertyName, page);
   }
 
