@@ -63,10 +63,7 @@ public final class ForecastStatusChangeDto extends BaseDto {
     dto.setAuthorId(statusChange.getAuthorId());
     dto.setOccurredDate(statusChange.getOccurredDate());
     if (null != rejection) {
-      Rejection exported = new Rejection();
-      exported.setRejectionReasonIds(new ArrayList<>(rejection.getRejectionReasonIds()));
-      exported.setGeneralComments(rejection.getGeneralComments());
-      dto.setRejection(exported);
+      dto.setRejection(Rejection.newInstance(rejection));
     }
     return dto;
   }
@@ -77,8 +74,15 @@ public final class ForecastStatusChangeDto extends BaseDto {
   @EqualsAndHashCode
   @ToString
   public static final class Rejection {
-    private List<UUID> rejectionReasonIds = new ArrayList<>();
+    private List<UUID> rejectionReasonIds;
     private String generalComments;
+
+    static Rejection newInstance(ForecastRejection rejection) {
+      Rejection exported = new Rejection();
+      exported.setRejectionReasonIds(new ArrayList<>(rejection.getRejectionReasonIds()));
+      exported.setGeneralComments(rejection.getGeneralComments());
+      return exported;
+    }
   }
 
 }
