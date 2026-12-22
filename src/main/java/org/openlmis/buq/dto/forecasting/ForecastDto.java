@@ -106,7 +106,6 @@ public final class ForecastDto extends BaseDto {
         .map(ForecastLineItemDto::newInstance)
         .collect(Collectors.toList()));
     dto.setStatusChanges(forecast.getStatusChanges().stream()
-        // a submit that also authorizes saves both changes in one flush, often with equal times
         .sorted(Comparator.comparing(ForecastStatusChange::getOccurredDate,
             Comparator.nullsLast(Comparator.<ZonedDateTime>naturalOrder()))
             .thenComparing(ForecastStatusChange::getStatus))
